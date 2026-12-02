@@ -1,0 +1,317 @@
+@import "tailwindcss";
+
+@theme {
+  --color-teal-50: #e6f5f3;
+  --color-teal-100: #ccebe7;
+  --color-teal-200: #99d7cf;
+  --color-teal-300: #66c3b7;
+  --color-teal-400: #33af9f;
+  --color-teal-500: #008B72;
+  --color-teal-600: #007a64;
+  --color-teal-700: #006956;
+  --color-teal-800: #004d3f;
+  --color-teal-900: #003129;
+  --color-teal-950: #001a15;
+  --color-gold: #c8a951;
+  --color-gold-light: #e8d490;
+  --color-cream: #faf8f0;
+  --font-family-vazir: 'Vazirmatn', system-ui, sans-serif;
+}
+
+* {
+  font-family: 'Vazirmatn', system-ui, sans-serif;
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background: linear-gradient(180deg, #f4f8f7 0%, #edf3f1 50%, #e8efed 100%);
+  direction: rtl;
+  color: #1f2937;
+}
+
+/* Swiper pagination */
+.swiper-pagination-bullet {
+  background: #008B72 !important;
+  opacity: 0.4;
+}
+
+.swiper-pagination-bullet-active {
+  opacity: 1 !important;
+  background: #008B72 !important;
+}
+
+/* ===== Global compact navigation arrows ===== */
+.swiper-button-next,
+.swiper-button-prev {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.82);
+  color: #006956 !important;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 20px rgba(0, 77, 63, 0.14);
+  transition: all 0.25s ease;
+}
+
+.swiper-button-next:hover,
+.swiper-button-prev:hover {
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.95), rgba(245, 158, 11, 0.95));
+  color: #003129 !important;
+  border-color: rgba(251, 191, 36, 0.4);
+  box-shadow: 0 12px 24px rgba(245, 158, 11, 0.22);
+  transform: translateY(-1px) scale(1.04);
+}
+
+.swiper-button-next::after,
+.swiper-button-prev::after {
+  font-size: 13px !important;
+  font-weight: 900;
+}
+
+/* Hero slider arrows */
+.hero-swiper .swiper-button-next,
+.hero-swiper .swiper-button-prev {
+  width: 36px !important;
+  height: 36px !important;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(255,255,255,0.35);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.14);
+}
+
+.hero-swiper .swiper-button-next::after,
+.hero-swiper .swiper-button-prev::after {
+  font-size: 12px !important;
+}
+
+/* Product carousel arrows */
+.product-3d-swiper .swiper-button-next,
+.product-3d-swiper .swiper-button-prev {
+  width: 32px !important;
+  height: 32px !important;
+  top: 46%;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(0, 139, 114, 0.12);
+  box-shadow: 0 8px 22px rgba(0, 77, 63, 0.13);
+}
+
+.product-3d-swiper .swiper-button-next::after,
+.product-3d-swiper .swiper-button-prev::after {
+  font-size: 11px !important;
+}
+
+.product-3d-swiper .swiper-button-next {
+  left: 2px !important;
+}
+
+.product-3d-swiper .swiper-button-prev {
+  right: 2px !important;
+}
+
+/* Custom scrollbar hide */
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Product card base */
+.product-card {
+  transition: box-shadow 0.35s ease, transform 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  transform-origin: center bottom;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  /* Prevent subpixel rendering issues */
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.product-card:hover {
+  transform: translateY(-8px) scale(1.015);
+  box-shadow: 
+    0 20px 50px rgba(0, 139, 114, 0.14),
+    0 8px 20px rgba(0, 0, 0, 0.06),
+    0 0 0 1px rgba(0, 139, 114, 0.08);
+}
+
+/* ===== 3D Coverflow Carousel — Optimized for clarity and smoothness ===== */
+.product-3d-swiper {
+  overflow: visible !important;
+  perspective: 1400px;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.product-3d-swiper .swiper-wrapper {
+  align-items: stretch;
+}
+
+/* Crisp rendering and full opacity */
+.product-3d-swiper .swiper-slide {
+  opacity: 1 !important;
+  visibility: visible !important;
+  height: auto;
+  filter: none !important;
+  transition-timing-function: cubic-bezier(0.25, 0.1, 0.25, 1);
+  transform-style: preserve-3d;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Only slides themselves get backface hidden, NOT their children */
+
+/* Prevent browser blur during 3D transforms */
+.product-card {
+  background: #ffffff;
+  isolation: isolate;
+}
+
+/* Only the img gets hardware-accel, NOT text */
+.product-card img {
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+  will-change: transform;
+  image-rendering: crisp-edges;
+  image-rendering: -webkit-optimize-contrast;
+}
+
+/* Text inside card — force crisp, no subpixel blur */
+.product-card h3,
+.product-card p,
+.product-card span,
+.product-card button,
+.product-card svg {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: geometricPrecision;
+  transform: none !important;
+  backface-visibility: visible !important;
+  -webkit-backface-visibility: visible !important;
+  filter: none !important;
+  opacity: 1 !important;
+}
+
+/* Active card emphasis — crisp shadow only, no transform on card itself */
+.product-3d-swiper .swiper-slide-active .product-card {
+  box-shadow:
+    0 25px 60px rgba(0, 139, 114, 0.18),
+    0 10px 25px rgba(0, 0, 0, 0.05);
+}
+
+/* Side slides remain clear, not foggy */
+.product-3d-swiper .swiper-slide-prev .product-card,
+.product-3d-swiper .swiper-slide-next .product-card {
+  opacity: 1 !important;
+  filter: none !important;
+}
+
+/* Category item hover */
+.category-item {
+  transition: all 0.3s ease;
+}
+
+.category-item:hover {
+  transform: translateY(-6px);
+}
+
+.category-item:hover .category-icon {
+  background: linear-gradient(135deg, #e6f5f3, #ccebe7);
+  border-color: #33af9f;
+  box-shadow: 0 8px 25px rgba(0, 139, 114, 0.25);
+}
+
+.category-icon svg {
+  transition: transform 0.3s ease;
+}
+
+.category-item:hover .category-icon svg {
+  transform: scale(1.1) rotate(-3deg);
+}
+
+/* Gradient text */
+.gradient-text {
+  background: linear-gradient(135deg, #008B72, #33af9f);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Mobile bottom nav spacing */
+@media (max-width: 768px) {
+  body {
+    padding-bottom: 90px;
+  }
+
+  .hero-swiper .swiper-button-next,
+  .hero-swiper .swiper-button-prev,
+  .product-3d-swiper .swiper-button-next,
+  .product-3d-swiper .swiper-button-prev {
+    width: 26px !important;
+    height: 26px !important;
+    background: rgba(255, 255, 255, 0.9);
+  }
+
+  .swiper-button-next::after,
+  .swiper-button-prev::after {
+    font-size: 9px !important;
+  }
+}
+
+/* Animations */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.6s ease-out forwards;
+}
+
+@keyframes pulse-soft {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+
+.animate-pulse-soft {
+  animation: pulse-soft 2s ease-in-out infinite;
+}
+
+@keyframes mobilePromoProgress {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
+/* Swiper in RTL fix */
+.swiper-rtl .swiper-button-prev {
+  right: 10px !important;
+  left: auto !important;
+}
+
+.swiper-rtl .swiper-button-next {
+  left: 10px !important;
+  right: auto !important;
+}
+
+.product-3d-swiper.swiper-rtl .swiper-button-prev {
+  right: 2px !important;
+}
+
+.product-3d-swiper.swiper-rtl .swiper-button-next {
+  left: 2px !important;
+}
