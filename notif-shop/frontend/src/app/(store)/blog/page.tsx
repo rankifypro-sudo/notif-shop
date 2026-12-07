@@ -1,9 +1,23 @@
 "use client";
 
+import { useEffect, useState } from 'react';
 import { Clock, ArrowLeft, Tag } from 'lucide-react';
-import { blogPosts } from '@/data';
+import { blogPosts as fallbackBlogPosts, BlogPost } from '@/data';
+import { api, mapApiBlogPost } from '@/lib/api';
 
 export default function BlogPage() {
+  const [blogPosts, setBlogPosts] = useState<BlogPost[]>(fallbackBlogPosts);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.getBlogPosts(true)
+      .then((posts) => {
+        if (!cancelled && posts.length) setBlogPosts(posts.map(mapApiBlogPost));
+      })
+      .catch((err) => console.warn('اتصال به API برقرار نشد؛ نمایش مقالات محلی.', err));
+    return () => { cancelled = true; };
+  }, []);
+
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
       {/* Hero */}

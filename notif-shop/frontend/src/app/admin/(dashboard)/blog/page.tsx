@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Edit2, Trash2, Eye, FileText, Search, PenSquare } from 'lucide-react';
 import { getBlogStore, setBlogStore } from '@/dashboard/blogStore';
+import { api } from '@/lib/api';
 
 const statusCfg: Record<string, { label: string; cls: string }> = {
   published: { label: 'منتشر شده', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
@@ -15,6 +16,25 @@ const seoBg = (s: number) => s >= 70 ? 'bg-emerald-500' : s >= 40 ? 'bg-yellow-5
 
 export default function BlogManagePage() {
   const [posts, setPosts] = useState(getBlogStore());
+
+  // بارگذاری نوشته‌ها از بک‌اند؛ اگر API در دسترس نباشد همان استور محلی باقی می‌ماند
+  useEffect(() => {
+    api.getBlogPosts(false)
+      .then((rows) => {
+        if (!rows.length) return;
+        setBlogStore(rows.map((r: any) => ({
+          id: r.id, title: r.title, slug: r.slug, excerpt: r.excerpt ?? '',
+          content: r.content ?? '', category: r.category ?? 'عمومی',
+          status: r.is_published ? 'published' : 'draft', views: r.views ?? 0,
+          date: r.created_at ? new Date(r.created_at).toLocaleDateString('fa-IR') : '',
+          seoScore: r.seo_score ?? 0, image: r.image ?? '', imageAlt: r.image_alt ?? '',
+          tags: r.tags ?? [], focusKeyword: r.focus_keyword ?? '',
+          metaTitle: r.meta_title ?? '', metaDesc: r.meta_description ?? '',
+        })));
+        setPosts(getBlogStore());
+      })
+      .catch((err) => console.warn('اتصال به API برقرار نشد؛ نمایش نوشته‌های محلی.', err));
+  }, []);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const router = useRouter();

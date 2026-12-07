@@ -1,60 +1,93 @@
-# 🐍 Notif Shop — Backend API
+# 🐍 Notif Shop — Backend API v2
 
-فروشگاه نوتیف — بک‌اند FastAPI
+بک‌اند فروشگاه نوتیف با **FastAPI + SQLAlchemy 2 + PostgreSQL + Redis** — به‌صورت **اپ‌های ماژولار** (الهام‌گرفته از ساختار اپ‌های Django).
 
-## 🚀 راه‌اندازی سریع
+## 🏗️ معماری
 
-### پیش‌نیازها
-- Python 3.11+
-- pip
+```
+backend/
+├── requirements.txt          # همه وابستگی‌ها (یکی برای کل پروژه)
+├── docker-compose.yml        # Postgres + Redis + Backend (داکر)
+├── Dockerfile                # ایمیج بک‌اند
+├── .env.example              # الگوی متغیرهای محیطی
+├── conftest.py               # fixtureهای تست (SQLite in-memory)
+├── pytest.ini
+└── app/
+    ├── main.py               # نقطه ورود FastAPI + ثبت روترهای همه اپ‌ها
+    ├── core/                 # اشتراکی: config، security، deps، cache (Redis)، uploads
+    ├── db/                   # Base مدل‌ها، session (pooling)، init_db + seed
+    └── apps/                 # هر قابلیت = یک اپ مستقل
+        ├── auth/             #   models ندارند — لاگین JWT
+        ├── users/            #   کاربران و نقش‌ها
+        ├── products/         #   محصولات + دسته‌بندی‌ها + متغیرها
+        ├── orders/           #   سفارشات
+        ├── banners/          #   بنرها + آمار کلیک/نمایش (کش)
+        ├── promos/           #   پروموشن‌ها
+        ├── blog/             #   مقالات + دسته/برچسب مقاله
+        ├── crm/              #   مشتریان + یادداشت‌ها
+        ├── dashboard/        #   آمار تجمیعی (کش ردیس)
+        └── seo/              #   امتیاز سئو (بدون مدل — فقط سرویس)
+```
 
-### نصب و اجرا
+هر اپ از این فایل‌ها تشکیل می‌شود:
 
+| فایل | مسئولیت |
+|------|---------|
+| `models.py` | جدول‌های دیتابیس (SQLAlchemy) |
+| `schemas.py` | اعتبارسنجی ورودی/خروجی (Pydantic v2) |
+| `service.py` | منطق کسب‌وکار |
+| `router.py` | endpointهای HTTP |
+| `tests/test_<app>.py` | تست‌های خودکار اپ |
+| `README.md` | شرح اپ و ارتباطش با سایر اپ‌ها |
+
+## 🚀 اجرا
+
+### حالت ۱: داکر (پیشنهادی — Postgres + Redis)
 ```bash
-# ۱. ورود به پوشه بک‌اند
 cd backend
+docker compose up -d db redis   # فقط دیتابیس و کش (بک‌اند محلی)
+# یا همه چیز با هم:
+docker compose up -d            # db + redis + backend روی پورت 8000
+```
 
-# ۲. ساخت محیط مجازی
-python -m venv venv
-
-# ۳. فعال‌سازی محیط مجازی
-# Windows:
-venv\Scripts\activate
-# Mac/Linux:
-source venv/bin/activate
-
-# ۴. نصب وابستگی‌ها
+### حالت ۲: محلی
+```bash
+cd backend
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-
-# ۵. تنظیم فایل محیطی
-copy .env.example .env
-
-# ۶. اجرای سرور
+cp .env.example .env            # DATABASE_URL را تنظیم کنید
 uvicorn app.main:app --reload --port 8000
 ```
 
-### 📡 آدرس‌ها
-- API: http://localhost:8000
-- مستندات Swagger: http://localhost:8000/docs
-- مستندات ReDoc: http://localhost:8000/redoc
+مستندات Swagger: http://localhost:8000/docs — سلامت: http://localhost:8000/health
 
-### 🔑 لاگین ادمین پیش‌فرض
-- **ایمیل:** admin@notif-shop.ir
-- **رمز عبور:** admin123456
+### ادمین پیش‌فرض
+ایمیل `admin@notif-shop.ir` / رمز `admin123456` (قابل تغییر در `.env`)
 
-### 📋 API Endpoints
+## 🧪 تست‌ها
+```bash
+pytest                 # ۳۹ تست، هر اپ دیتابیس SQLite in-memory ایزوله دارد
+```
 
-| متد | مسیر | توضیح |
-|-----|-------|-------|
-| POST | `/api/v1/auth/login` | ورود ادمین |
-| GET | `/api/v1/products` | لیست محصولات |
-| POST | `/api/v1/products` | افزودن محصول |
-| PUT | `/api/v1/products/{id}` | ویرایش محصول |
-| DELETE | `/api/v1/products/{id}` | حذف محصول |
-| GET | `/api/v1/banners` | لیست بنرها |
-| POST | `/api/v1/banners` | افزودن بنر |
-| POST | `/api/v1/banners/upload` | آپلود تصویر بنر |
-| GET | `/api/v1/blog` | لیست مقالات |
-| POST | `/api/v1/blog` | افزودن مقاله |
-| GET | `/api/v1/dashboard/stats` | آمار داشبورد |
-| GET | `/api/v1/dashboard/sales-chart` | نمودار فروش |
+## 🔌 اتصال فرانت
+فرانت (Next.js) از طریق پروکسی Next به همین API وصل می‌شود:
+مسیر `/api/v1/*` → `API_INTERNAL_URL` (پیش‌فرض `http://localhost:8000`).
+جزئیات در `../frontend/README.md`.
+
+## 📋 خلاصه API (پیشوند `/api/v1`)
+
+| گروه | مسیرها |
+|------|--------|
+| auth | `POST /auth/login`، `GET /auth/me` |
+| users | `GET/POST /users`، `GET/PUT/DELETE /users/{id}`، `PATCH /users/{id}/toggle` |
+| products | `GET/POST /products`، `GET/PUT/DELETE /products/{id}`، `POST /products/{id}/variations`، آپلود تصویر/گالری |
+| categories | `GET/POST /categories`، `PUT/DELETE /categories/{id}` |
+| orders | `POST /orders` (چک‌اوت)، `GET /orders`، `PATCH /orders/{id}/status` |
+| banners | `GET /banners[/active]`، مدیریت، `click`/`impression`، `reorder` |
+| promos | `GET /promos[/active]` + مدیریت |
+| blog | `GET/POST /blog/posts`، `/blog/categories`، `/blog/tags` |
+| crm | `GET/POST /crm/customers`، `notes`، `stats` |
+| dashboard | `GET /dashboard/stats`، `sales-chart`، `category-sales` |
+| seo | `POST /seo/analyze` |
+
+مسیرهای مدیریتی با Bearer token ادمین محافظت می‌شوند (`POST /auth/login`).

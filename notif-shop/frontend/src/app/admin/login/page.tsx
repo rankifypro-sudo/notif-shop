@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bell, Lock, User, ArrowLeft, Loader2 } from 'lucide-react';
+import { api, ApiError } from '@/lib/api';
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState('');
@@ -16,16 +17,17 @@ export default function AdminLoginPage() {
     setLoading(true);
     setError('');
 
-    // فعلاً بصورت شبیه‌سازی (بعداً به بک‌اند وصل می‌شود)
-    setTimeout(() => {
-      if (email === 'admin@notif.ir' && password === 'admin123') {
-        localStorage.setItem('admin_token', 'fake-jwt-token');
-        router.push('/admin');
-      } else {
-        setError('ایمیل یا رمز عبور اشتباه است');
-      }
+    // ورود از طریق API بک‌اند (POST /api/v1/auth/login)
+    try {
+      const data = await api.login(email, password);
+      localStorage.setItem('admin_token', data.access_token);
+      localStorage.setItem('admin_user', JSON.stringify(data.user));
+      router.push('/admin');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'ارتباط با سرور برقرار نشد');
+    } finally {
       setLoading(false);
-    }, 1500);
+    }
   };
 
   return (
@@ -63,7 +65,7 @@ export default function AdminLoginPage() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@notif.ir"
+                placeholder="admin@notif-shop.ir"
                 className="w-full bg-gray-50 border-2 border-gray-100 rounded-2xl py-3.5 pr-12 pl-4 text-sm focus:bg-white focus:border-teal-500 focus:outline-none transition-all"
                 required
               />

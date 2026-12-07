@@ -1,9 +1,23 @@
 "use client";
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Plus, Search, Edit2, Trash2, Package } from 'lucide-react';
 import { dashboardProducts, formatPrice } from '@/dashboard/dashboardData';
+import { api } from '@/lib/api';
+
+type DemoRow = (typeof dashboardProducts)[number];
+
+// نگاشت خروجی API به شکل ردیف‌های جدول فعلی
+const mapRow = (p: any): DemoRow => ({
+  id: p.id,
+  name: p.name,
+  category: p.category?.name ?? '—',
+  price: p.price,
+  stock: p.stock,
+  status: p.stock === 0 ? 'out_of_stock' : p.stock <= 5 ? 'low_stock' : 'active',
+  img: p.image ?? '/images/hero-mobile.jpg',
+});
 
 const statusConfig: Record<string, { label: string; cls: string }> = {
   active: { label: 'فعال', cls: 'bg-emerald-100 text-emerald-700' },
@@ -13,7 +27,14 @@ const statusConfig: Record<string, { label: string; cls: string }> = {
 
 export default function ProductsPage() {
   const [search, setSearch] = useState('');
-  const [items] = useState(dashboardProducts);
+  const [items, setItems] = useState<DemoRow[]>(dashboardProducts);
+
+  // بارگذاری محصولات از بک‌اند؛ در صورت خطا داده‌ی پیش‌فرض نمایش می‌یابد
+  useEffect(() => {
+    api.getProducts('?limit=100')
+      .then((res) => { if (res.items.length) setItems(res.items.map(mapRow)); })
+      .catch((err) => console.warn('اتصال به API برقرار نشد؛ نمایش محصولات محلی.', err));
+  }, []);
 
   const filtered = items.filter(p =>
     p.name.includes(search) || p.category.includes(search)

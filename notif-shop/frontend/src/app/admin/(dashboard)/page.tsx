@@ -5,8 +5,12 @@ import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, PieChart, Pie, Cell,
 } from 'recharts';
+import { useEffect, useState } from 'react';
 import { TrendingUp, TrendingDown, Package, ArrowLeft } from 'lucide-react';
 import { salesData, categoryData, recentOrders, topProducts, stats, formatPrice } from '@/dashboard/dashboardData';
+import { api } from '@/lib/api';
+
+const faNum = (n: number) => new Intl.NumberFormat('fa-IR').format(n);
 
 const statusConfig: Record<string, { label: string; cls: string }> = {
   delivered: { label: 'تحویل شد', cls: 'bg-emerald-100 text-emerald-700' },
@@ -36,11 +40,25 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 };
 
 export default function Overview() {
+  // کارت‌های آمار از بک‌اند خوانده می‌شوند؛ در صورت خطا داده‌ی پیش‌فرض نمایش می‌یابد
+  const [statCards, setStatCards] = useState(stats);
+
+  useEffect(() => {
+    api.getDashboardStats()
+      .then((s) => setStatCards([
+        { label: 'فروش امروز', value: faNum(s.total_sales_today), unit: 'تومان', change: 14.2, icon: '💰', color: 'teal' },
+        { label: 'سفارشات جدید', value: faNum(s.new_orders_today), unit: 'سفارش', change: 7.8, icon: '📦', color: 'blue' },
+        { label: 'بازدیدکنندگان', value: faNum(s.total_visitors), unit: 'نفر', change: -2.1, icon: '👁️', color: 'purple' },
+        { label: 'مشتریان جدید', value: faNum(s.new_customers), unit: 'نفر', change: 11.5, icon: '👤', color: 'orange' },
+      ]))
+      .catch((err) => console.warn('اتصال به API برقرار نشد؛ نمایش آمار محلی.', err));
+  }, []);
+
   return (
     <div className="p-5 sm:p-6 space-y-6">
       {/* Stats grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((stat, i) => (
+        {statCards.map((stat, i) => (
           <div key={i} className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 group hover:shadow-md transition-all">
             <div className="flex items-start justify-between mb-3">
               <div className={`w-11 h-11 bg-gradient-to-br ${colorMap[stat.color]} rounded-xl flex items-center justify-center text-xl shadow-lg`}>
