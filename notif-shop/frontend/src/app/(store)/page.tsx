@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from 'react';
 import HeroSlider from '@/components/HeroSlider';
 import Categories from '@/components/Categories';
 import ProductCarousel from '@/components/ProductCarousel';
@@ -8,9 +9,41 @@ import BrandSlider from '@/components/BrandSlider';
 import Features from '@/components/Features';
 import FAQ from '@/components/FAQ';
 import LatestBlogs from '@/components/LatestBlogs';
-import { products, newProducts } from '@/data';
+import { products as fallbackProducts, newProducts as fallbackNewProducts, Product } from '@/data';
+import { api, mapApiProduct } from '@/lib/api';
 
+// صفحه اصلی فروشگاه — محصولات از بک‌اند (FastAPI) بارگذاری می‌شوند؛
+// در صورت در دسترس نبودن API، داده‌ی استاتیک به‌عنوان fallback نمایش داده می‌شود.
 export default function HomePage() {
+  const [products, setProducts] = useState<Product[]>(fallbackProducts);
+  const [newProducts, setNewProducts] = useState<Product[]>(fallbackNewProducts);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getProducts('?limit=8')
+      .then((res) => {
+        if (cancelled) return;
+        const mapped = res.items.map(mapApiProduct);
+        if (mapped.length) setProducts(mapped);
+      })
+      .catch((err) => console.warn('اتصال به API برقرار نشد؛ نمایش داده‌ی محلی.', err));
+
+    api
+      .getProducts('?is_new=true&limit=8')
+      .catch(() => api.getProducts('?limit=8&sort=newest')) // اگر پارامتر فیلتر پشتیبانی نشد
+      .then((res) => {
+        if (cancelled) return;
+        const mapped = res.items.map(mapApiProduct);
+        if (mapped.length) setNewProducts(mapped);
+      })
+      .catch((err) => console.warn('اتصال به API برقرار نشد؛ نمایش داده‌ی محلی.', err));
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <>
       <HeroSlider />

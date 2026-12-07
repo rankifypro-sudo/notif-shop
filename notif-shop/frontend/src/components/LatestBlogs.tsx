@@ -1,10 +1,24 @@
 "use client";
 
+import { useEffect, useState } from 'react';
 import { Clock, ArrowLeft, Tag, BookOpen, Sparkles } from 'lucide-react';
 import Link from 'next/link';
-import { blogPosts } from '@/data';
+import { blogPosts as fallbackBlogPosts, BlogPost } from '@/data';
+import { api, mapApiBlogPost } from '@/lib/api';
 
 export default function LatestBlogs() {
+  const [blogPosts, setBlogPosts] = useState<BlogPost[]>(fallbackBlogPosts);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.getBlogPosts(true)
+      .then((posts) => {
+        if (!cancelled && posts.length) setBlogPosts(posts.map(mapApiBlogPost));
+      })
+      .catch((err) => console.warn('اتصال به API برقرار نشد؛ نمایش مقالات محلی.', err));
+    return () => { cancelled = true; };
+  }, []);
+
   const latest = blogPosts.slice(0, 4);
 
   return (

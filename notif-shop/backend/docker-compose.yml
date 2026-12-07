@@ -1,0 +1,63 @@
+# ─────────────────────────────────────────────
+# اجرای کامل سرویس‌ها با داکر:
+#   docker compose up -d db redis   ← فقط دیتابیس و کش (بک‌اند روی سیستم شما با uvicorn)
+#   docker compose up -d            ← همه چیز در کانتینر (db + redis + backend)
+# ─────────────────────────────────────────────
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: notif-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: notif
+      POSTGRES_PASSWORD: notif
+      POSTGRES_DB: notif_shop
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notif -d notif_shop"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: notif-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: .
+    container_name: notif-backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://notif:notif@db:5432/notif_shop
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: change-this-secret-key-in-production
+      ADMIN_EMAIL: admin@notif-shop.ir
+      ADMIN_PASSWORD: admin123456
+      CORS_ORIGINS: '["*"]'
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - uploads_data:/app/uploads
+
+volumes:
+  postgres_data:
+  redis_data:
+  uploads_data:
