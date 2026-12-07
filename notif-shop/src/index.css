@@ -297,6 +297,95 @@ body {
   to { width: 100%; }
 }
 
+/* ═══ Dark Mode for Admin Dashboard ═══ */
+.dark .bg-white { background-color: #1f2937 !important; }
+.dark .bg-gray-50\/80, .dark .bg-gray-50\/50, .dark .bg-gray-50 { background-color: rgba(17,24,39,0.8) !important; }
+.dark .border-gray-100, .dark .border-gray-50 { border-color: rgba(55,65,81,0.6) !important; }
+.dark .text-gray-800 { color: #f3f4f6 !important; }
+.dark .text-gray-700 { color: #d1d5db !important; }
+.dark .text-gray-600 { color: #9ca3af !important; }
+.dark .text-gray-500 { color: #6b7280 !important; }
+.dark .shadow-sm { box-shadow: 0 1px 3px rgba(0,0,0,0.3) !important; }
+.dark .shadow-xl { box-shadow: 0 20px 50px rgba(0,0,0,0.4) !important; }
+.dark input, .dark select, .dark textarea {
+  background-color: #111827 !important;
+  border-color: #374151 !important;
+  color: #d1d5db !important;
+}
+.dark input:focus, .dark select:focus, .dark textarea:focus {
+  border-color: #008B72 !important;
+}
+.dark table thead tr { background-color: rgba(17,24,39,0.6) !important; }
+.dark table tbody tr:hover { background-color: rgba(55,65,81,0.3) !important; }
+
+/* Classic editor */
+.classic-editor-content:empty:before {
+  content: attr(data-placeholder);
+  color: #9ca3af;
+  pointer-events: none;
+}
+
+.classic-editor-content h1,
+.classic-editor-content h2,
+.classic-editor-content h3,
+.classic-editor-content h4 {
+  margin: 0.8em 0 0.4em;
+  font-weight: 900;
+  color: #111827;
+  line-height: 1.5;
+}
+
+.classic-editor-content h1 { font-size: 1.5rem; }
+.classic-editor-content h2 { font-size: 1.3rem; }
+.classic-editor-content h3 { font-size: 1.15rem; }
+.classic-editor-content h4 { font-size: 1rem; }
+
+.classic-editor-content p {
+  margin: 0.6em 0;
+}
+
+.classic-editor-content ul,
+.classic-editor-content ol {
+  margin: 0.8em 0;
+  padding-inline-start: 1.5rem;
+}
+
+.classic-editor-content blockquote {
+  margin: 1rem 0;
+  padding: 0.8rem 1rem;
+  border-right: 4px solid #008B72;
+  background: rgba(0, 139, 114, 0.05);
+  border-radius: 1rem;
+  color: #374151;
+}
+
+.classic-editor-content a {
+  color: #008B72;
+  text-decoration: underline;
+}
+
+.classic-editor-content hr {
+  border: none;
+  border-top: 1px dashed #d1d5db;
+  margin: 1rem 0;
+}
+
+.classic-editor-content code {
+  background: #111827;
+  color: #fde68a;
+  padding: 0.15rem 0.35rem;
+  border-radius: 0.4rem;
+  font-size: 0.85em;
+}
+
+.classic-editor-content pre {
+  background: #0f172a;
+  color: #e5e7eb;
+  padding: 1rem;
+  border-radius: 1rem;
+  overflow-x: auto;
+}
+
 /* Swiper in RTL fix */
 .swiper-rtl .swiper-button-prev {
   right: 10px !important;

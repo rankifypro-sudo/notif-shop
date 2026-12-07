@@ -94,6 +94,7 @@ export default function Footer() {
                   { label: 'درباره ما', to: '/about' },
                   { label: 'وبلاگ', to: '/blog' },
                   { label: 'تماس با ما', to: '/contact' },
+                  { label: '🔐 پنل مدیریت', to: '/admin' },
                 ].map((link) => (
                   <li key={link.label}>
                     <Link
