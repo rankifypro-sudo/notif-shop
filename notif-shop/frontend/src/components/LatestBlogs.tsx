@@ -57,8 +57,9 @@ export default function LatestBlogs() {
         {/* Blog Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 relative">
           {latest.map((post, idx) => (
-            <article
+            <Link
               key={post.id}
+              href={`/blog/${post.slug ?? post.id}`}
               className="group cursor-pointer rounded-2xl overflow-hidden border border-gray-100 hover:shadow-xl hover:-translate-y-1.5 transition-all bg-white"
             >
               <div className="h-36 sm:h-40 overflow-hidden relative">
@@ -93,7 +94,7 @@ export default function LatestBlogs() {
                   مطالعه <ArrowLeft size={12} />
                 </span>
               </div>
-            </article>
+            </Link>
           ))}
         </div>
       </div>

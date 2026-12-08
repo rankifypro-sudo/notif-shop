@@ -10,5 +10,6 @@ venv/
 
 # Runtime data
 uploads/
-notif.db
+db.sqlite3
 *.sqlite3
+*.log

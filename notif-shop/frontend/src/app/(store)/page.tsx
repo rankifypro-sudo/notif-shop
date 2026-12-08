@@ -12,7 +12,7 @@ import LatestBlogs from '@/components/LatestBlogs';
 import { products as fallbackProducts, newProducts as fallbackNewProducts, Product } from '@/data';
 import { api, mapApiProduct } from '@/lib/api';
 
-// صفحه اصلی فروشگاه — محصولات از بک‌اند (FastAPI) بارگذاری می‌شوند؛
+// صفحه اصلی فروشگاه — محصولات از بک‌اند (Django + DRF) بارگذاری می‌شوند؛
 // در صورت در دسترس نبودن API، داده‌ی استاتیک به‌عنوان fallback نمایش داده می‌شود.
 export default function HomePage() {
   const [products, setProducts] = useState<Product[]>(fallbackProducts);

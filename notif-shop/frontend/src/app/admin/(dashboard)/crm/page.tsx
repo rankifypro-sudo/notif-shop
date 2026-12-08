@@ -1,21 +1,17 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Plus, Edit2, Trash2, Save, X, Search, User, Mail, Phone,
   Tag, MessageSquare, ShoppingCart, Calendar, Star, Eye,
   TrendingUp, ArrowRight
 } from 'lucide-react';
 
-interface Customer {
-  id: number; name: string; email: string; phone: string;
-  tags: string[]; status: string; totalOrders: number; totalSpent: number;
-  lastOrder: string; joinDate: string; source: string; score: number;
-  notes: { date: string; text: string; author: string }[];
-  address: string; city: string;
-}
+import { api, mapApiCustomer, type UICustomer } from '@/lib/api';
 
-const initialCustomers: Customer[] = [
+type Customer = UICustomer;
+
+const initialCustomers: UICustomer[] = [
   { id: 1, name: 'علی محمدی', email: 'ali@gmail.com', phone: '09123456789', tags: ['VIP','وفادار'], status: 'active', totalOrders: 12, totalSpent: 185000000, lastOrder: '۱۴۰۴/۰۶/۱۵', joinDate: '۱۴۰۳/۰۱/۱۵', source: 'اینستاگرام', score: 95, notes: [{ date: '۱۴۰۴/۰۶/۱۵', text: 'مشتری VIP — ارسال هدیه در سفارش بعدی', author: 'ادمین' }], address: 'تهران، ولیعصر', city: 'تهران' },
   { id: 2, name: 'سارا کریمی', email: 'sara@yahoo.com', phone: '09351234567', tags: ['جدید'], status: 'active', totalOrders: 3, totalSpent: 28500000, lastOrder: '۱۴۰۴/۰۶/۱۰', joinDate: '۱۴۰۴/۰۴/۲۰', source: 'گوگل', score: 60, notes: [], address: 'اصفهان', city: 'اصفهان' },
   { id: 3, name: 'رضا احمدی', email: 'reza@gmail.com', phone: '09119876543', tags: ['محلی','رشت'], status: 'active', totalOrders: 8, totalSpent: 45200000, lastOrder: '۱۴۰۴/۰۶/۱۴', joinDate: '۱۴۰۳/۰۸/۰۵', source: 'مراجعه حضوری', score: 78, notes: [{ date: '۱۴۰۴/۰۵/۲۰', text: 'علاقه‌مند به لوازم گیمینگ', author: 'پشتیبان' }], address: 'رشت، گلسار', city: 'رشت' },
@@ -38,8 +34,33 @@ const scoreColor = (s: number) => s >= 70 ? 'text-emerald-500' : s >= 40 ? 'text
 const scoreBg = (s: number) => s >= 70 ? 'bg-emerald-500' : s >= 40 ? 'bg-yellow-500' : 'bg-red-500';
 
 export default function CRMPage() {
-  const [customers, setCustomers] = useState(initialCustomers);
+  const [customers, setCustomers] = useState<Customer[]>(initialCustomers);
   const [selected, setSelected] = useState<Customer | null>(null);
+
+  // بارگذاری مشتریان واقعی از API (بدون یادداشت — یادداشت‌ها هنگام بازشدن پروفایل لود می‌شوند)
+  useEffect(() => {
+    api.getCustomers()
+      .then(list => setCustomers(list.map(c => ({ ...mapApiCustomer(c), notes: [] }))))
+      .catch(() => {});
+  }, []);
+
+  // باز‌ شدن پروفایل مشتری → یادداشت‌های واقعی را از سرور بگیر
+  const openProfile = (c: Customer) => {
+    setSelected(c);
+    if (c.id < 1_000_000_000) {
+      api.getCustomerNotes(c.id)
+        .then(notes => {
+          const mapped = notes.map(n => ({
+            date: n.created_at ? new Date(n.created_at).toLocaleDateString('fa-IR') : '—',
+            text: n.text,
+            author: n.author,
+          }));
+          setCustomers(prev => prev.map(x => x.id === c.id ? { ...x, notes: mapped } : x));
+          setSelected(prev => (prev && prev.id === c.id ? { ...prev, notes: mapped } : prev));
+        })
+        .catch(() => {});
+    }
+  };
   const [search, setSearch] = useState('');
   const [tagFilter, setTagFilter] = useState('');
   const [newNote, setNewNote] = useState('');
@@ -52,10 +73,15 @@ export default function CRMPage() {
 
   const addNote = () => {
     if (!selected || !newNote.trim()) return;
-    const updated = { ...selected, notes: [...selected.notes, { date: '۱۴۰۴/۰۶/۲۰', text: newNote, author: 'ادمین' }] };
+    const today = new Date().toLocaleDateString('fa-IR');
+    const updated = { ...selected, notes: [...selected.notes, { date: today, text: newNote, author: 'ادمین' }] };
     setCustomers(customers.map(c => c.id === updated.id ? updated : c));
     setSelected(updated);
     setNewNote('');
+    // ثبت روی سرور (در همان صفحه باقی می‌ماند حتی اگر ناموفق باشد)
+    if (selected.id < 1_000_000_000) {
+      api.addCustomerNote(selected.id, updated.notes[updated.notes.length - 1].text).catch(() => {});
+    }
   };
 
   // ─── Customer Detail ───
@@ -159,7 +185,7 @@ export default function CRMPage() {
             </tr></thead>
             <tbody>
               {filtered.map(c => (
-                <tr key={c.id} className="border-t border-gray-50 hover:bg-gray-50/60 transition-colors group cursor-pointer" onClick={() => setSelected(c)}>
+                <tr key={c.id} className="border-t border-gray-50 hover:bg-gray-50/60 transition-colors group cursor-pointer" onClick={() => openProfile(c)}>
                   <td className="px-5 py-4">
                     <div className="flex items-center gap-3">
                       <div className="w-9 h-9 bg-gradient-to-br from-teal-500 to-teal-600 rounded-xl flex items-center justify-center text-white font-black text-sm shrink-0">{c.name[0]}</div>

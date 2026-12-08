@@ -93,10 +93,11 @@ export default function Footer() {
               <ul className="space-y-3.5">
                 {[
                   { label: 'صفحه اصلی', to: '/' },
+                  { label: 'فروشگاه', to: '/products' },
                   { label: 'درباره ما', to: '/about' },
                   { label: 'وبلاگ', to: '/blog' },
                   { label: 'تماس با ما', to: '/contact' },
-                  { label: '🔐 پنل مدیریت', to: '/admin' },
+                  { label: 'سبد خرید', to: '/cart' },
                 ].map((link) => (
                   <li key={link.label}>
                     <Link

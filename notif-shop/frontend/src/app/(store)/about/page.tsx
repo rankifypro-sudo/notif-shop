@@ -1,6 +1,7 @@
 "use client";
 
 import { ShieldCheck, Truck, Award, Users, Target, Heart, Bell } from 'lucide-react';
+import Breadcrumb from '@/components/Breadcrumb';
 
 const stats = [
   { number: '۱۲,۰۰۰+', label: 'مشتری راضی', icon: Users },
@@ -25,6 +26,8 @@ const teamMembers = [
 
 export default function AboutPage() {
   return (
+    <>
+      <Breadcrumb items={[{ label: 'درباره ما' }]} />
     <div className="max-w-7xl mx-auto px-4 py-8">
       {/* Hero */}
       <div className="relative bg-gradient-to-br from-teal-700 via-teal-600 to-teal-800 rounded-3xl p-8 sm:p-14 mb-10 overflow-hidden">
@@ -119,5 +122,6 @@ export default function AboutPage() {
         </div>
       </div>
     </div>
+    </>
   );
 }

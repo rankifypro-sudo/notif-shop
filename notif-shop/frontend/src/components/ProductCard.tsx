@@ -1,24 +1,62 @@
 "use client";
 
-import { Heart, Star, ShoppingCart, Eye, ArrowLeft } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Heart, Star, ShoppingCart, Eye, ArrowLeft, Check } from 'lucide-react';
 import { Product, formatPrice } from '@/data';
+import { addToCart } from '@/lib/cart';
+import { getFavoriteIds, toggleFavorite, subscribeFavorites, favoriteIdsCached } from '@/lib/favorites';
 
 interface ProductCardProps {
   product: Product;
 }
 
 export default function ProductCard({ product }: ProductCardProps) {
+  const router = useRouter();
+  const detailHref = `/products/${product.slug ?? product.id}`;
+  const [isFav, setIsFav] = useState(() => favoriteIdsCached()?.has(product.id) ?? false);
+  const [favBusy, setFavBusy] = useState(false);
+  const [added, setAdded] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    getFavoriteIds().then((ids) => { if (!cancelled) setIsFav(ids.has(product.id)); });
+    const unsubscribe = subscribeFavorites(() => setIsFav(favoriteIdsCached()?.has(product.id) ?? false));
+    return () => { cancelled = true; unsubscribe(); };
+  }, [product.id]);
+
+  const onToggleFavorite = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (favBusy) return;
+    setFavBusy(true);
+    const result = await toggleFavorite(product.id);
+    setFavBusy(false);
+    if (result === 'unauthorized') router.push('/account?next=favorites');
+  };
+
+  const onQuickAdd = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    addToCart({ id: product.id, slug: product.slug, categorySlug: product.categorySlug, brand: product.brand, name: product.name, price: product.price, image: product.image });
+    setAdded(true);
+    window.setTimeout(() => setAdded(false), 1500);
+  };
+
   return (
     <div className="product-card relative bg-white/95 rounded-[22px] overflow-hidden border border-white/80 ring-1 ring-gray-100/70 group shadow-[0_6px_22px_rgba(15,23,42,0.05)]">
 
       {/* ===== Image Section ===== */}
       <div className="relative h-44 sm:h-52 overflow-hidden bg-gradient-to-br from-gray-50 to-gray-100">
-        <img
-          src={product.image}
-          alt={product.name}
-          className="w-full h-full object-cover transition-all duration-700 group-hover:scale-110 group-hover:rotate-1"
-          loading="lazy"
-        />
+        <Link href={detailHref} aria-label={product.name}>
+          <img
+            src={product.image}
+            alt={product.name}
+            className="w-full h-full object-cover transition-all duration-700 group-hover:scale-110 group-hover:rotate-1"
+            loading="lazy"
+          />
+        </Link>
 
         {/* Dark overlay on hover */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/5 to-transparent opacity-0 group-hover:opacity-100 transition-all duration-500" />
@@ -50,19 +88,30 @@ export default function ProductCard({ product }: ProductCardProps) {
 
         {/* Hover Action Buttons — right side vertical stack */}
         <div className="absolute top-14 left-3 z-10 flex flex-col gap-2 opacity-0 group-hover:opacity-100 translate-x-4 group-hover:translate-x-0 transition-all duration-500">
-          <button className="w-9 h-9 bg-white/95 hover:bg-red-50 rounded-xl flex items-center justify-center transition-all shadow-lg shadow-black/10 hover:scale-110 backdrop-blur-sm border border-white/50">
-            <Heart size={15} className="text-gray-500 hover:text-red-500 transition-colors" />
+          <button
+            onClick={onToggleFavorite}
+            aria-label={isFav ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}
+            aria-pressed={isFav}
+            className="w-9 h-9 bg-white/95 hover:bg-red-50 rounded-xl flex items-center justify-center transition-all shadow-lg shadow-black/10 hover:scale-110 backdrop-blur-sm border border-white/50"
+          >
+            <Heart size={15} className={isFav ? 'text-red-500 fill-red-500' : 'text-gray-500 hover:text-red-500 transition-colors'} />
           </button>
-          <button className="w-9 h-9 bg-white/95 hover:bg-teal-50 rounded-xl flex items-center justify-center transition-all shadow-lg shadow-black/10 hover:scale-110 backdrop-blur-sm border border-white/50">
+          <Link
+            href={detailHref}
+            aria-label="مشاهدهٔ محصول"
+            className="w-9 h-9 bg-white/95 hover:bg-teal-50 rounded-xl flex items-center justify-center transition-all shadow-lg shadow-black/10 hover:scale-110 backdrop-blur-sm border border-white/50"
+          >
             <Eye size={15} className="text-gray-500 hover:text-teal-600 transition-colors" />
-          </button>
+          </Link>
         </div>
 
         {/* Quick add bar — bottom of image on hover */}
         <div className="absolute bottom-0 left-0 right-0 translate-y-full group-hover:translate-y-0 transition-transform duration-500 ease-out z-10">
-          <button className="w-full bg-gradient-to-r from-teal-600 to-teal-500 hover:from-yellow-400 hover:to-amber-400 text-white hover:text-teal-900 font-black text-xs py-3 flex items-center justify-center gap-2 transition-all duration-300">
-            <ShoppingCart size={15} />
-            افزودن سریع به سبد خرید
+          <button
+            onClick={onQuickAdd}
+            className="w-full bg-gradient-to-r from-teal-600 to-teal-500 hover:from-yellow-400 hover:to-amber-400 text-white hover:text-teal-900 font-black text-xs py-3 flex items-center justify-center gap-2 transition-all duration-300"
+          >
+            {added ? (<><Check size={15} /> به سبد اضافه شد</>) : (<><ShoppingCart size={15} /> افزودن سریع به سبد خرید</>)}
           </button>
         </div>
 
@@ -81,7 +130,7 @@ export default function ProductCard({ product }: ProductCardProps) {
 
         {/* Name */}
         <h3 className="text-[13px] sm:text-[14px] font-bold text-gray-800 line-clamp-2 leading-[1.7] min-h-[44px] group-hover:text-teal-700 transition-colors">
-          {product.name}
+          <Link href={detailHref}>{product.name}</Link>
         </h3>
 
         {/* Rating */}
@@ -120,10 +169,10 @@ export default function ProductCard({ product }: ProductCardProps) {
             </div>
 
             {/* Detail link */}
-            <button className="flex items-center gap-1 text-[11px] font-bold text-teal-600 hover:text-yellow-500 transition-colors group/btn">
+            <Link href={detailHref} className="flex items-center gap-1 text-[11px] font-bold text-teal-600 hover:text-yellow-500 transition-colors group/btn">
               جزئیات
               <ArrowLeft size={12} className="group-hover/btn:-translate-x-0.5 transition-transform" />
-            </button>
+            </Link>
           </div>
         </div>
       </div>

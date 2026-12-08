@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Plus, Edit2, Trash2, Save, X, Search, User, Mail,
   Shield, Lock, Eye, EyeOff, Activity
 } from 'lucide-react';
+
+import { api, mapApiUser, type UIUser } from '@/lib/api';
 
 // ─── Roles — مثل وردپرس ───
 const ROLES = [
@@ -26,12 +28,7 @@ const PERMISSIONS: Record<string, string[]> = {
   customer: ['پروفایل شخصی', 'تاریخچه سفارشات'],
 };
 
-interface UserItem {
-  id: number; name: string; email: string; phone: string;
-  role: string; isActive: boolean; joinDate: string; lastLogin: string; avatar: string;
-}
-
-const initialUsers: UserItem[] = [
+const initialUsers: UIUser[] = [
   { id: 1, name: 'شاهین بهزاد', email: 'admin@notif.ir', phone: '0902748429', role: 'super_admin', isActive: true, joinDate: '۱۴۰۴/۰۱/۰۱', lastLogin: '۱۴۰۴/۰۶/۲۰ ۱۰:۳۰', avatar: 'ش' },
   { id: 2, name: 'سارا کریمی', email: 'sara@notif.ir', phone: '09123456789', role: 'editor', isActive: true, joinDate: '۱۴۰۴/۰۳/۱۵', lastLogin: '۱۴۰۴/۰۶/۱۹ ۱۴:۲۰', avatar: 'س' },
   { id: 3, name: 'رضا احمدی', email: 'reza@notif.ir', phone: '09351234567', role: 'marketer', isActive: true, joinDate: '۱۴۰۴/۰۴/۱۰', lastLogin: '۱۴۰۴/۰۶/۱۸ ۰۹:۱۵', avatar: 'ر' },
@@ -61,8 +58,17 @@ function AvatarCircle({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' 
 }
 
 export default function UsersPage() {
-  const [users, setUsers] = useState(initialUsers);
-  const [editing, setEditing] = useState<UserItem | null>(null);
+  const [users, setUsers] = useState<UIUser[]>(initialUsers);
+
+  // بارگذاری کاربران واقعی از API — در نبود API، دمو باقی می‌ماند
+  useEffect(() => {
+    api.getUsers()
+      .then(list => setUsers(list.map(mapApiUser)))
+      .catch(() => {});
+  }, []);
+
+  const isLocalId = (id: number) => id > 1_000_000_000;
+  const [editing, setEditing] = useState<UIUser | null>(null);
   const [isNew, setIsNew] = useState(false);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
@@ -83,34 +89,62 @@ export default function UsersPage() {
     });
   };
 
-  const openEdit = (u: UserItem) => {
+  const openEdit = (u: UIUser) => {
     setIsNew(false);
     setPassword('');
     setEditing({ ...u });
   };
 
-  const save = () => {
+  const save = async () => {
     if (!editing) return;
-    if (isNew) {
-      setUsers([...users, { ...editing, id: Date.now(), avatar: editing.name[0] || '?' }]);
-    } else {
-      setUsers(users.map(u => u.id === editing.id ? editing : u));
+    if (isNew && password.length < 8) {
+      alert('رمز عبور باید حداقل ۸ کاراکتر باشد');
+      return;
+    }
+    const isLocal = isLocalId(editing.id);
+    try {
+      if (isNew) {
+        const created = await api.createUser({
+          full_name: editing.name, email: editing.email, phone: editing.phone || null,
+          role: editing.role, is_active: editing.isActive, password,
+        });
+        setUsers(prev => [...prev.filter(u => u.id !== editing.id), mapApiUser(created)]);
+      } else if (!isLocal) {
+        const payload: Record<string, unknown> = {
+          full_name: editing.name, phone: editing.phone || null,
+          role: editing.role, is_active: editing.isActive,
+        };
+        if (password) payload.password = password; // فقط در صورت تغییر
+        const updated = await api.updateUser(editing.id, payload);
+        setUsers(prev => prev.map(u => u.id === updated.id ? mapApiUser(updated) : u));
+      } else {
+        setUsers(users.map(u => u.id === editing.id ? editing : u)); // فقط محلی
+      }
+    } catch {
+      // API در دسترس نیست — ذخیره محلی
+      if (isNew) setUsers([...users, { ...editing, id: Date.now(), avatar: editing.name[0] || '?' }]);
+      else setUsers(users.map(u => u.id === editing.id ? editing : u));
     }
     setEditing(null);
+    setPassword('');
   };
 
   const toggleActive = (id: number) => {
     setUsers(users.map(u => u.id === id ? { ...u, isActive: !u.isActive } : u));
+    if (!isLocalId(id)) api.toggleUser(id).catch(() => {});
   };
 
   const deleteUser = (id: number) => {
-    if (confirm('کاربر حذف شود؟')) setUsers(users.filter(u => u.id !== id));
+    if (confirm('کاربر حذف شود؟')) {
+      setUsers(users.filter(u => u.id !== id));
+      if (!isLocalId(id)) api.deleteUser(id).catch(() => {});
+    }
   };
 
   // ─── Edit Form ───
   if (editing) {
     const e = editing;
-    const upd = (k: keyof UserItem, v: any) => setEditing({ ...e, [k]: v });
+    const upd = (k: keyof UIUser, v: any) => setEditing({ ...e, [k]: v });
     const permissions = PERMISSIONS[e.role] || [];
 
     return (

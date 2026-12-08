@@ -1,6 +1,6 @@
 import type { NextConfig } from 'next';
 
-// آدرس بک‌اند نوتیف (FastAPI). در production با متغیر محیطی API_INTERNAL_URL تنظیم می‌شود.
+// آدرس بک‌اند نوتیف (Django + DRF). در production با متغیر محیطی API_INTERNAL_URL تنظیم می‌شود.
 const API_INTERNAL_URL = process.env.API_INTERNAL_URL ?? 'http://localhost:8000';
 
 const nextConfig: NextConfig = {
