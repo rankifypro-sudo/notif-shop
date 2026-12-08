@@ -1,0 +1,395 @@
+"use client";
+
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
+import {
+  ShoppingCart, Trash2, Plus, Minus, Loader2, BadgeCheck, ArrowRight, PackageOpen,
+  Truck, ShieldCheck, Headset, TicketPercent, X, Sparkles, Gift, ChevronLeft, Tag, ShoppingBag,
+} from 'lucide-react';
+import { readCart, setCartQty, removeFromCart, clearCart, cartTotal, cartCount, subscribeCart, type CartItem } from '@/lib/cart';
+import { api, mapApiProduct, type ValidateDiscountResponse } from '@/lib/api';
+import { formatPrice, type Product } from '@/data';
+import Breadcrumb from '@/components/Breadcrumb';
+import ProductCarousel from '@/components/ProductCarousel';
+
+export default function CartPage() {
+  const [hydrated, setHydrated] = useState(false);
+  const [items, setItems] = useState<CartItem[]>([]);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [orderNumber, setOrderNumber] = useState<string | null>(null);
+  const [finalPaid, setFinalPaid] = useState<number | null>(null);
+
+  // کد تخفیف
+  const [discountInput, setDiscountInput] = useState('');
+  const [appliedDiscount, setAppliedDiscount] = useState<ValidateDiscountResponse | null>(null);
+  const [discountError, setDiscountError] = useState<string | null>(null);
+  const [discountBusy, setDiscountBusy] = useState(false);
+
+  // محصولات مشابه / مرتبط
+  const [similarProducts, setSimilarProducts] = useState<Product[]>([]);
+  const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
+
+  useEffect(() => {
+    const update = () => setItems(readCart());
+    setHydrated(true);
+    update();
+    return subscribeCart(update);
+  }, []);
+
+  const total = cartTotal(items);
+  const discountAmount = appliedDiscount?.discount_amount ?? 0;
+  const effectiveTotal = Math.max(0, total - discountAmount);
+  const freeShipping = effectiveTotal >= 2_000_000;
+  const totalQty = cartCount(items);
+  const itemsFingerprint = items.map((i) => `${i.id}:${i.quantity}`).join(',');
+
+  const primaryItem = useMemo(
+    () => items.find((i) => i.categorySlug) ?? items[0],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [itemsFingerprint],
+  );
+
+  // محصولات مشابه: همان دستهٔ اولین قلم سبد
+  useEffect(() => {
+    let cancelled = false;
+    const slug = primaryItem?.categorySlug;
+    if (!slug) { setSimilarProducts([]); return; }
+    api.getProducts(`?category=${encodeURIComponent(slug)}&limit=10`)
+      .then((res) => {
+        if (cancelled) return;
+        const cartIds = new Set(items.map((i) => i.id));
+        setSimilarProducts(res.items.map(mapApiProduct).filter((p) => !cartIds.has(p.id)).slice(0, 8));
+      })
+      .catch(() => { if (!cancelled) setSimilarProducts([]); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [primaryItem?.categorySlug, itemsFingerprint]);
+
+  // محصولات مرتبط: همان برند (در نبودِ برند → محصولات ویژه)
+  useEffect(() => {
+    let cancelled = false;
+    const brand = items.find((i) => i.brand)?.brand;
+    const query = brand
+      ? `?brand=${encodeURIComponent(brand)}&limit=10`
+      : '?featured=true&limit=10';
+    api.getProducts(query)
+      .then((res) => {
+        if (cancelled) return;
+        const cartIds = new Set(items.map((i) => i.id));
+        const similarIds = new Set(similarProducts.map((p) => p.id));
+        setRelatedProducts(res.items.map(mapApiProduct).filter((p) => !cartIds.has(p.id) && !similarIds.has(p.id)).slice(0, 8));
+      })
+      .catch(() => { if (!cancelled) setRelatedProducts([]); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemsFingerprint, similarProducts]);
+
+  // با تغییر جمع سبد، کد تخفیف اعمال‌شده را دوباره اعتبارسنجی کن
+  useEffect(() => {
+    if (!appliedDiscount) return;
+    let cancelled = false;
+    api.validateDiscount(appliedDiscount.code, total)
+      .then((res) => { if (!cancelled) setAppliedDiscount(res); })
+      .catch((err) => {
+        if (cancelled) return;
+        setAppliedDiscount(null);
+        setDiscountError(err instanceof Error ? err.message : 'کد تخفیف دیگر قابل‌استفاده نیست');
+      });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [total]);
+
+  const applyDiscount = async () => {
+    const code = discountInput.trim().toUpperCase();
+    if (!code) { setDiscountError('کد تخفیف را وارد کنید'); return; }
+    setDiscountBusy(true);
+    setDiscountError(null);
+    try {
+      const res = await api.validateDiscount(code, total);
+      setAppliedDiscount(res);
+      setDiscountInput('');
+    } catch (err) {
+      setAppliedDiscount(null);
+      setDiscountError(err instanceof Error ? err.message : 'کد تخفیف نامعتبر است');
+    } finally {
+      setDiscountBusy(false);
+    }
+  };
+
+  const removeDiscount = () => {
+    setAppliedDiscount(null);
+    setDiscountError(null);
+  };
+
+  const submitOrder = async () => {
+    setError(null);
+    if (!name.trim() || !phone.trim()) { setError('نام و شمارهٔ تماس الزامی است'); return; }
+    if (name.trim().length < 3) { setError('نام را کامل وارد کنید'); return; }
+    setBusy(true);
+    try {
+      const res = await api.createOrder({
+        customer_name: name.trim(),
+        customer_phone: phone.trim(),
+        customer_address: address.trim() || undefined,
+        ...(appliedDiscount ? { discount_code: appliedDiscount.code } : {}),
+        items: items.map((i) => ({ product_id: i.id, price: i.price, quantity: i.quantity })),
+      });
+      setOrderNumber(res.order_number ?? String(res.id));
+      setFinalPaid(res.total_amount ?? effectiveTotal);
+      clearCart();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ثبت سفارش ناموفق بود؛ دوباره تلاش کنید');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // ─── صفحهٔ موفقیت سفارش ───
+  if (orderNumber) {
+    return (
+      <>
+        <Breadcrumb items={[{ label: 'سبد خرید', href: '/cart' }, { label: 'سفارش ثبت شد' }]} />
+        <div className="max-w-lg mx-auto px-4 py-16">
+          <div className="relative overflow-hidden bg-gradient-to-bl from-emerald-600 via-teal-700 to-teal-900 rounded-[2rem] p-8 sm:p-10 text-center text-white shadow-[0_30px_70px_rgba(13,148,136,0.35)]">
+            <div className="absolute -top-16 -right-16 w-56 h-56 rounded-full bg-white/10 blur-3xl" />
+            <div className="absolute -bottom-16 -left-16 w-56 h-56 rounded-full bg-yellow-400/15 blur-3xl" />
+            <div className="relative">
+              <span className="inline-flex w-20 h-20 rounded-3xl bg-white/15 backdrop-blur items-center justify-center mb-5 ring-1 ring-white/25">
+                <BadgeCheck size={40} className="text-yellow-300" />
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-black">سفارش شما ثبت شد ✓</h1>
+              <p className="text-sm text-teal-50/90 mt-4">شمارهٔ سفارش</p>
+              <p className="text-2xl font-black text-yellow-300 tracking-wider mt-1" dir="ltr">{orderNumber}</p>
+              {finalPaid !== null && (
+                <p className="text-sm text-teal-50/90 mt-4">مبلغ قابل پرداخت: <span className="font-black text-white">{formatPrice(finalPaid)} تومان</span></p>
+              )}
+              <p className="text-xs text-teal-100/80 mt-4 leading-6">کارشناسان نوتیف به‌زودی برای هماهنگی ارسال با شما تماس می‌گیرند.<br />یک پیامک برای شما ارسال شد.</p>
+              <Link href="/products" className="inline-flex items-center gap-2 mt-7 bg-yellow-400 hover:bg-yellow-300 text-teal-950 text-sm font-black px-7 py-3.5 rounded-2xl transition-colors shadow-lg">
+                ادامهٔ خرید و گشت‌وگذار در فروشگاه
+                <ArrowRight size={16} />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Breadcrumb items={[{ label: 'سبد خرید' }]} />
+
+      <div className="max-w-7xl mx-auto px-4 pt-6 pb-20">
+        {/* ─── نوار معرفی سبد ─── */}
+        <div className="relative overflow-hidden rounded-[2rem] mb-8 bg-gradient-to-l from-teal-950 via-teal-900 to-emerald-900 text-white shadow-[0_24px_60px_rgba(9,66,58,0.45)]">
+          <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-emerald-500/10 blur-3xl" />
+          <div className="absolute -bottom-28 -right-24 w-96 h-96 rounded-full bg-yellow-400/10 blur-3xl" />
+          <div className="absolute top-6 left-8 w-3 h-3 rounded-full bg-yellow-400/70" />
+          <div className="absolute top-20 right-1/2 w-2 h-2 rounded-full bg-white/40" />
+          <div className="absolute bottom-10 left-1/4 w-2.5 h-2.5 rounded-full bg-emerald-300/50" />
+
+          <div className="relative grid grid-cols-1 md:grid-cols-[1.2fr_1fr] gap-6 items-center p-6 sm:p-8">
+            <div>
+              <p className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] font-bold text-yellow-300 bg-yellow-400/10 border border-yellow-400/30 rounded-full px-3 py-1.5 mb-4">
+                <Sparkles size={13} />
+                خرید مطمئن از نوتیف — با ضمانت اصالت کالا
+              </p>
+              <h1 className="text-2xl sm:text-4xl font-black leading-[1.35]">سبد خرید شما<br /><span className="text-transparent bg-clip-text bg-gradient-to-l from-yellow-200 via-yellow-300 to-amber-400">آخرین قدم تا خرید!</span></h1>
+              <p className="text-xs sm:text-sm text-teal-100/85 mt-3 leading-7">اقلام را مرور کنید، کد تخفیف بزنید و سفارش را ثبت کنید. ارسال سریع برای سراسر ایران 🚚</p>
+              <div className="flex flex-wrap gap-2 mt-5">
+                {[
+                  { icon: ShieldCheck, text: 'ضمانت اصالت کالا' },
+                  { icon: Truck, text: 'ارسال سریع سراسری' },
+                  { icon: Headset, text: 'پشتیبانی آنلاین در بله' },
+                ].map(({ icon: Icon, text }) => (
+                  <span key={text} className="flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold text-teal-50 bg-white/10 backdrop-blur rounded-full px-3 py-1.5 ring-1 ring-white/15">
+                    <Icon size={12} className="text-emerald-300" />
+                    {text}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="relative h-36 sm:h-48 md:h-56 flex items-center justify-center">
+              <Image src="/images/cart-hero.png" alt="سبد خرید نوتیف" fill priority className="object-contain drop-shadow-[0_20px_30px_rgba(0,0,0,0.45)]" sizes="(max-width: 768px) 80vw, 400px" />
+            </div>
+          </div>
+
+          {/* قدم‌های ثبت سفارش */}
+          <div className="relative border-t border-white/10 bg-black/15 backdrop-blur px-6 sm:px-8 py-3 flex items-center gap-2 sm:gap-4 text-[10px] sm:text-[11px] font-bold text-teal-50/90 overflow-x-auto whitespace-nowrap">
+            <span className="flex items-center gap-1.5 text-yellow-300"><span className="w-5 h-5 rounded-full bg-yellow-400 text-teal-950 flex items-center justify-center text-[9px]">۱</span> سبد خرید</span>
+            <ChevronLeft size={13} className="text-white/30 shrink-0" />
+            <span className="flex items-center gap-1.5"><span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[9px]">۲</span> ثبت سفارش و تخفیف</span>
+            <ChevronLeft size={13} className="text-white/30 shrink-0" />
+            <span className="flex items-center gap-1.5"><span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[9px]">۳</span> هماهنگی و ارسال</span>
+          </div>
+        </div>
+
+        {!hydrated ? (
+          <div className="flex justify-center py-24"><Loader2 className="animate-spin text-teal-600" size={36} /></div>
+        ) : items.length === 0 ? (
+          /* ─── سبد خالی ─── */
+          <div className="relative overflow-hidden text-center py-16 px-6 bg-white rounded-[2rem] border border-teal-100 shadow-sm">
+            <div className="absolute inset-0 opacity-[0.05] pointer-events-none bg-[radial-gradient(circle_at_50%_35%,#0d9488,transparent_65%)]" />
+            <Image src="/images/cart-hero.png" alt="سبد خالی" width={280} height={200} className="mx-auto object-contain mb-2" />
+            <h2 className="text-xl font-black text-gray-800">سبد خرید شما فعلاً خالی است!</h2>
+            <p className="text-sm text-gray-400 mt-2 max-w-md mx-auto leading-7">هزاران کالای دیجیتال و جانبی منتظر شماست — پاوربانک، هندزفری، قاب و گلس؛ همه با ضمانت اصالت.</p>
+            <Link href="/products" className="inline-flex items-center gap-2 mt-7 bg-teal-600 hover:bg-teal-700 text-white text-sm font-black px-8 py-3.5 rounded-2xl transition-colors shadow-lg shadow-teal-600/30">
+              <ShoppingBag size={17} />
+              رفتن به فروشگاه
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-6 items-start">
+            {/* ════════ ستون اقلام + پیشنهادها ════════ */}
+            <div className="space-y-6 min-w-0">
+              {/* لیست اقلام */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between px-1">
+                  <h2 className="font-black text-gray-700 text-sm flex items-center gap-2">
+                    <span className="w-8 h-8 rounded-xl bg-teal-50 flex items-center justify-center"><ShoppingCart size={16} className="text-teal-600" /></span>
+                    اقلام سبد <span className="text-teal-600">({totalQty.toLocaleString('fa-IR')})</span>
+                  </h2>
+                  <Link href="/products" className="text-[11px] font-bold text-teal-700 hover:text-teal-800 flex items-center gap-1 transition-colors">افزودن کالای دیگر <ChevronLeft size={13} /></Link>
+                </div>
+
+                {items.map((item) => {
+                  const lineTotal = item.price * item.quantity;
+                  return (
+                    <div key={item.id} className="group relative bg-white rounded-3xl border border-gray-100 hover:border-teal-200 shadow-sm hover:shadow-[0_18px_45px_rgba(13,148,136,0.12)] transition-all p-3 sm:p-4 flex items-center gap-3 sm:gap-4">
+                      <Link href={`/products/${item.slug ?? item.id}`} className="shrink-0 relative">
+                        <img src={item.image} alt={item.name} className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border border-gray-100 group-hover:scale-[1.03] transition-transform" loading="lazy" />
+                      </Link>
+                      <div className="flex-1 min-w-0">
+                        {item.categorySlug && <p className="text-[9px] font-bold text-teal-600/70 mb-0.5">{item.brand ?? item.categorySlug}</p>}
+                        <Link href={`/products/${item.slug ?? item.id}`} className="font-bold text-[12px] sm:text-sm text-gray-800 leading-6 line-clamp-2 hover:text-teal-700 transition-colors">
+                          {item.name}
+                        </Link>
+                        <p className="text-teal-700 font-black text-[12px] sm:text-sm mt-1.5">
+                          {formatPrice(item.price)} <span className="text-[9px] font-semibold text-teal-600/60">تومان</span>
+                          {item.quantity > 1 && <span className="text-[9px] font-semibold text-gray-400"> × {item.quantity.toLocaleString('fa-IR')}</span>}
+                        </p>
+                        <p className="text-[9px] sm:text-[10px] font-bold text-gray-400 mt-0.5">جمع این قلم: {formatPrice(lineTotal)} تومان</p>
+                      </div>
+                      <div className="flex flex-col items-end gap-2 shrink-0">
+                        <div className="flex items-center border border-gray-200 rounded-xl overflow-hidden bg-gray-50" dir="ltr">
+                          <button onClick={() => setCartQty(item.id, item.quantity + 1)} aria-label="افزایش تعداد" className="w-8 h-8 flex items-center justify-center hover:bg-teal-50 text-gray-600 hover:text-teal-700 transition-colors"><Plus size={14} strokeWidth={3} /></button>
+                          <span className="w-9 h-8 flex items-center justify-center text-xs font-black tabular-nums">{item.quantity.toLocaleString('fa-IR')}</span>
+                          <button onClick={() => setCartQty(item.id, item.quantity - 1)} aria-label="کاهش تعداد" className="w-8 h-8 flex items-center justify-center hover:bg-teal-50 text-gray-600 hover:text-teal-700 transition-colors"><Minus size={14} strokeWidth={3} /></button>
+                        </div>
+                        <button onClick={() => removeFromCart(item.id)} aria-label="حذف از سبد" className="p-2 rounded-xl text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors">
+                          <Trash2 size={17} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* محصولات مشابه — زیر اقلام */}
+              {similarProducts.length > 0 && (
+                <ProductCarousel
+                  title="محصولات مشابه"
+                  products={similarProducts}
+                  bgColor="bg-gradient-to-br from-teal-50 via-white to-emerald-50 border border-teal-100"
+                />
+              )}
+
+              {/* محصولات مرتبط — زیر مشابه‌ها */}
+              {relatedProducts.length > 0 && (
+                <ProductCarousel
+                  title="محصولات مرتبط"
+                  products={relatedProducts}
+                  bgColor="bg-gradient-to-br from-amber-50 via-white to-yellow-50 border border-amber-100"
+                />
+              )}
+            </div>
+
+            {/* ════════ خلاصه سفارش + تخفیف + ثبت ════════ */}
+            <aside className="bg-white rounded-[1.75rem] border border-teal-100 shadow-[0_20px_50px_rgba(9,66,58,0.10)] p-5 sm:p-6 h-fit lg:sticky lg:top-24">
+              <h2 className="font-black text-gray-800 flex items-center gap-2 text-base">
+                <span className="w-8 h-8 rounded-xl bg-teal-600 flex items-center justify-center"><Tag size={16} className="text-white" /></span>
+                خلاصهٔ سفارش و پرداخت
+              </h2>
+
+              <div className="space-y-2.5 text-[12px] text-gray-600 mt-4">
+                <div className="flex justify-between"><span>جمع اقلام ({totalQty.toLocaleString('fa-IR')} قلم)</span><span className="font-bold text-gray-800">{formatPrice(total)} تومان</span></div>
+                <div className="flex justify-between"><span>حمل و ارسال</span><span className={freeShipping ? 'text-emerald-600 font-black' : 'text-gray-500 font-bold'}>{freeShipping ? 'رایگان ✓' : 'پس از هماهنگی'}</span></div>
+                {appliedDiscount && (
+                  <div className="flex justify-between text-emerald-700"><span className="flex items-center gap-1"><TicketPercent size={14} /> تخفیف ({appliedDiscount.code})</span><span className="font-black">− {formatPrice(discountAmount)} تومان</span></div>
+                )}
+              </div>
+
+              {/* ─── بخش کد تخفیف ─── */}
+              <div className="mt-4 rounded-2xl border-2 border-dashed border-teal-200 bg-teal-50/40 p-3">
+                <p className="text-[10px] font-black text-teal-800 flex items-center gap-1.5 mb-2">
+                  <TicketPercent size={13} />
+                  بخش کد تخفیف
+                </p>
+                {appliedDiscount ? (
+                  <div className="flex items-center justify-between gap-2 bg-emerald-600 text-white rounded-xl px-3 py-2.5 shadow">
+                    <span className="flex items-center gap-2 min-w-0">
+                      <BadgeCheck size={17} className="text-yellow-300 shrink-0" />
+                      <span className="min-w-0">
+                        <span className="block text-xs font-black tracking-widest" dir="ltr">{appliedDiscount.code}</span>
+                        <span className="block text-[9px] text-emerald-100 truncate">{appliedDiscount.description || 'کد تخفیف اعمال شد'}</span>
+                      </span>
+                    </span>
+                    <button onClick={removeDiscount} aria-label="حذف کد تخفیف" className="p-1.5 rounded-lg hover:bg-white/15 transition-colors shrink-0"><X size={16} /></button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-stretch gap-2" dir="ltr">
+                      <input
+                        value={discountInput}
+                        onChange={(e) => { setDiscountInput(e.target.value.toUpperCase()); setDiscountError(null); }}
+                        onKeyDown={(e) => { if (e.key === 'Enter') applyDiscount(); }}
+                        placeholder="NOTAF10"
+                        aria-label="کد تخفیف"
+                        className="flex-1 min-w-0 border border-teal-200 rounded-xl px-3 py-2.5 text-sm font-black tracking-[0.2em] text-center text-teal-800 placeholder:text-teal-300 focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white uppercase"
+                      />
+                      <button onClick={applyDiscount} disabled={discountBusy} className="bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-xs font-black px-4 rounded-xl transition-colors flex items-center gap-1.5" dir="rtl">
+                        {discountBusy ? <Loader2 size={14} className="animate-spin" /> : <TicketPercent size={14} />}
+                        اعمال
+                      </button>
+                    </div>
+                    {discountError && <p className="mt-2 text-[10px] font-bold text-red-600">{discountError}</p>}
+                    <p className="mt-2 text-[9px] text-teal-700/70">کدهای تخفیف نوتیف را از کمپین‌ها و شبکه‌های اجتماعی ما دریافت کنید.</p>
+                  </>
+                )}
+              </div>
+
+              <div className="border-t border-dashed border-gray-200 my-4 pt-4 flex justify-between items-baseline">
+                <span className="font-black text-gray-800 text-sm">مبلغ قابل پرداخت</span>
+                <span className="text-2xl font-black text-teal-800">{formatPrice(effectiveTotal)} <span className="text-[10px] font-semibold text-teal-600/60">تومان</span></span>
+              </div>
+              {!freeShipping && (
+                <p className="text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mb-4 flex items-center gap-1.5">
+                  <Gift size={13} className="shrink-0" />
+                  {formatPrice(Math.max(0, 2_000_000 - effectiveTotal))} تومان دیگر تا «ارسال رایگان» فاصله دارید!
+                </p>
+              )}
+
+              {/* فرم تحویل */}
+              <div className="space-y-2.5">
+                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="نام و نام خانوادگی گیرنده *" className="w-full border border-gray-200 rounded-xl px-4 py-3 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent bg-gray-50" />
+                <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="numeric" placeholder="شمارهٔ تماس *" dir="ltr" className="w-full border border-gray-200 rounded-xl px-4 py-3 text-xs text-left focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent bg-gray-50" />
+                <textarea value={address} onChange={(e) => setAddress(e.target.value)} placeholder="آدرس ارسال (اختیاری)" rows={2} className="w-full border border-gray-200 rounded-xl px-4 py-3 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent bg-gray-50" />
+              </div>
+              {error && <p className="mt-3 text-[11px] font-bold text-red-600 bg-red-50 border border-red-100 rounded-xl px-4 py-2.5">{error}</p>}
+              <button onClick={submitOrder} disabled={busy} className="mt-4 w-full h-13 py-4 bg-gradient-to-l from-teal-700 via-teal-600 to-emerald-600 hover:from-teal-800 hover:to-emerald-700 disabled:opacity-50 text-white font-black text-sm rounded-2xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-teal-600/30 active:scale-[0.98]">
+                {busy ? <Loader2 size={17} className="animate-spin" /> : <BadgeCheck size={17} />}
+                ثبت نهایی سفارش
+              </button>
+              <p className="text-[9px] text-gray-400 text-center mt-2.5 leading-5">با ثبت سفارش، شرایط استفاده از خدمات نوتیف را می‌پذیرید.<br />پس از ثبت، جزئیات کامل سفارش برای پشتیبانی ارسال می‌شود.</p>
+            </aside>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

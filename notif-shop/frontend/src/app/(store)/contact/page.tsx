@@ -1,9 +1,12 @@
 "use client";
 
 import { Phone, MapPin, Clock, Send, MessageCircle } from 'lucide-react';
+import Breadcrumb from '@/components/Breadcrumb';
 
 export default function ContactPage() {
   return (
+    <>
+      <Breadcrumb items={[{ label: 'تماس با ما' }]} />
     <div className="max-w-7xl mx-auto px-4 py-8">
       {/* Hero */}
       <div className="relative bg-gradient-to-br from-teal-700 via-teal-600 to-teal-800 rounded-3xl p-8 sm:p-12 mb-8 overflow-hidden">
@@ -126,5 +129,6 @@ export default function ContactPage() {
         </div>
       </div>
     </div>
+    </>
   );
 }

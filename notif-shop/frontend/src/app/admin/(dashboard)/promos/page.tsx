@@ -1,30 +1,14 @@
 "use client";
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
   Plus, Trash2, Save, X, Eye, EyeOff, Upload,
-  Megaphone, Zap, ArrowUpDown, Palette, Clock, ChevronDown
+  Megaphone, Zap, ArrowUpDown, Palette, Clock, ChevronDown,
+  TicketPercent, Percent, CircleDollarSign, CheckCircle2, AlertCircle, Loader2,
 } from 'lucide-react';
 
-interface Promo {
-  id: number;
-  title: string;
-  subtitle: string;
-  tag: string;
-  cta: string;
-  ctaLink: string;
-  image: string;
-  imageAlt: string;
-  isActive: boolean;
-  sortOrder: number;
-  // Style
-  bgGradient: string;
-  titleColor: string;
-  enterEffect: string;
-  showTimer: boolean;
-  timerHours: number;
-  duration: number; // seconds to show
-}
+import { api, mapApiPromo, promoToPayload, uploadImage, type UIPromo, type AdminDiscountCode } from '@/lib/api';
+import { formatPrice } from '@/data';
 
 const effectOptions = [
   { value: '-translate-x-32', label: 'ورود از چپ ←' },
@@ -53,17 +37,256 @@ const titleColorOptions = [
   { value: 'from-red-300 via-rose-300 to-red-200', label: 'قرمز', preview: 'bg-red-400' },
 ];
 
-const initialPromos: Promo[] = [
+const initialPromos: UIPromo[] = [
   { id: 1, title: 'جشنواره فروش ویژه نوتیف', subtitle: 'تا ۵۰٪ تخفیف روی تمامی لوازم جانبی', tag: 'MEGA SALE', cta: 'مشاهده تخفیف‌ها', ctaLink: '/products', image: '', imageAlt: '', isActive: true, sortOrder: 0, bgGradient: 'from-teal-900 via-teal-800 to-teal-900', titleColor: 'from-yellow-300 via-orange-300 to-yellow-200', enterEffect: '-translate-x-32', showTimer: true, timerHours: 7, duration: 5 },
   { id: 2, title: 'ارسال رایگان به سراسر کشور', subtitle: 'برای سبدهای بالای ۲ میلیون تومان', tag: 'FREE DELIVERY', cta: 'شرایط ارسال', ctaLink: '/shipping', image: '', imageAlt: '', isActive: true, sortOrder: 1, bgGradient: 'from-teal-900 via-teal-800 to-teal-900', titleColor: 'from-cyan-300 via-blue-300 to-cyan-200', enterEffect: 'translate-x-32', showTimer: false, timerHours: 0, duration: 5 },
   { id: 3, title: 'هفته گیمینگ نوتیف', subtitle: 'تا ۳۰٪ تخفیف لوازم گیمینگ', tag: 'GAMING WEEK', cta: 'لوازم گیمینگ', ctaLink: '/gaming', image: '', imageAlt: '', isActive: true, sortOrder: 2, bgGradient: 'from-indigo-900 via-purple-900 to-indigo-900', titleColor: 'from-purple-300 via-pink-300 to-purple-200', enterEffect: 'translate-y-20', showTimer: false, timerHours: 0, duration: 5 },
 ];
 
+
+// ─────────────────────────── کدهای تخفیف ───────────────────────────
+const faDigits = (s: string | number) => String(s).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+
+interface DiscountFormState {
+  code: string;
+  description: string;
+  discount_type: 'percent' | 'amount';
+  discount_value: number;
+  min_total: number;
+  max_uses: string;      // خالی = نامحدود
+  expires_at: string;    // datetime-local یا خالی
+  is_active: boolean;
+}
+const emptyForm: DiscountFormState = {
+  code: '', description: '', discount_type: 'percent', discount_value: 10,
+  min_total: 0, max_uses: '', expires_at: '', is_active: true,
+};
+const toLocalInput = (iso: string | null | undefined) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+function DiscountCodesSection() {
+  const [codes, setCodes] = useState<AdminDiscountCode[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [form, setForm] = useState<DiscountFormState>(emptyForm);
+
+  const load = () => {
+    setLoading(true);
+    api.getDiscountCodes()
+      .then((list) => { setCodes(list); setError(null); })
+      .catch(() => setError('اتصال به سرور برقرار نشد؛ کدهای تخفیف بارگذاری نشدند.'))
+      .finally(() => setLoading(false));
+  };
+  useEffect(load, []);
+
+  const openNew = () => {
+    setEditingId(null);
+    setForm(emptyForm);
+    setFormOpen(true);
+  };
+  const openEdit = (c: AdminDiscountCode) => {
+    setEditingId(c.id);
+    setForm({
+      code: c.code,
+      description: c.description ?? '',
+      discount_type: c.discount_type,
+      discount_value: c.discount_value,
+      min_total: c.min_total ?? 0,
+      max_uses: c.max_uses == null ? '' : String(c.max_uses),
+      expires_at: toLocalInput(c.expires_at),
+      is_active: c.is_active,
+    });
+    setFormOpen(true);
+  };
+
+  const submit = async () => {
+    const code = form.code.trim().toUpperCase();
+    if (!/^[A-Z0-9_-]{3,50}$/.test(code)) { setError('کد باید ۳ تا ۵۰ کاراکتر انگلیسی/عدد (با _ و -) باشد'); return; }
+    if (form.discount_value < 1) { setError('مقدار تخفیف باید حداقل ۱ باشد'); return; }
+    if (form.discount_type === 'percent' && form.discount_value > 100) { setError('درصد تخفیف نمی‌تواند بیشتر از ۱۰۰ باشد'); return; }
+    setBusy(true); setError(null);
+    const payload = {
+      code,
+      description: form.description.trim(),
+      discount_type: form.discount_type,
+      discount_value: Math.floor(form.discount_value),
+      min_total: Math.max(0, Math.floor(form.min_total || 0)),
+      max_uses: form.max_uses.trim() === '' ? null : Math.max(1, Math.floor(Number(form.max_uses))),
+      is_active: form.is_active,
+      expires_at: form.expires_at ? new Date(form.expires_at).toISOString() : null,
+    };
+    try {
+      if (editingId) await api.updateDiscountCode(editingId, payload);
+      else await api.createDiscountCode(payload);
+      setFormOpen(false);
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ذخیره کد تخفیف ناموفق بود');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggle = async (c: AdminDiscountCode) => {
+    setCodes((prev) => prev.map((x) => (x.id === c.id ? { ...x, is_active: !x.is_active } : x)));
+    try { await api.toggleDiscountCode(c.id); } catch { load(); }
+  };
+  const remove = async (c: AdminDiscountCode) => {
+    if (typeof window !== 'undefined' && !window.confirm(`کد «${c.code}» حذف شود؟`)) return;
+    setCodes((prev) => prev.filter((x) => x.id !== c.id));
+    try { await api.deleteDiscountCode(c.id); } catch { load(); }
+  };
+
+  return (
+    <section className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+      <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-gray-100 bg-gradient-to-l from-amber-50/60 to-transparent">
+        <div className="flex items-center gap-3">
+          <span className="w-11 h-11 rounded-2xl bg-amber-100 flex items-center justify-center"><TicketPercent size={20} className="text-amber-600" /></span>
+          <div>
+            <h2 className="text-base font-black text-gray-800">کدهای تخفیف</h2>
+            <p className="text-[11px] text-gray-400 mt-0.5">ساخت و مدیریت کد تخفیف برای سبد خرید مشتریان</p>
+          </div>
+        </div>
+        <button onClick={openNew} className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-black px-4 py-2.5 rounded-xl transition-colors shadow-sm">
+          <Plus size={14} /> کد جدید
+        </button>
+      </div>
+
+      {error && (
+        <p className="mx-5 sm:mx-6 mt-4 flex items-center gap-2 text-[11px] font-bold text-red-600 bg-red-50 border border-red-100 rounded-xl px-4 py-2.5"><AlertCircle size={14} className="shrink-0" />{error}</p>
+      )}
+
+      {/* فرم ساخت/ویرایش */}
+      {formOpen && (
+        <div className="mx-5 sm:mx-6 mt-4 rounded-2xl border-2 border-dashed border-amber-200 bg-amber-50/40 p-4 space-y-4">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-black text-amber-800">{editingId ? 'ویرایش کد تخفیف' : 'کد تخفیف جدید'}</p>
+            <button onClick={() => setFormOpen(false)} className="p-1.5 text-gray-400 hover:text-gray-600"><X size={16} /></button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="text-[11px] font-bold text-gray-600">کد (انگلیسی)
+              <input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} dir="ltr" placeholder="NOTAF1404" maxLength={50}
+                className="mt-1 w-full border border-amber-200 rounded-xl px-3 py-2.5 text-sm font-black tracking-[0.15em] text-center uppercase focus:outline-none focus:ring-2 focus:ring-amber-400 bg-white" />
+            </label>
+            <label className="text-[11px] font-bold text-gray-600">توضیح (داخل سایت نمایش داده نمی‌شود)
+              <input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="کمپین شب یلدا"
+                className="mt-1 w-full border border-amber-200 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400 bg-white" />
+            </label>
+            <label className="text-[11px] font-bold text-gray-600">نوع تخفیف
+              <div className="mt-1 grid grid-cols-2 gap-1.5 bg-white border border-amber-200 rounded-xl p-1.5">
+                <button type="button" onClick={() => setForm({ ...form, discount_type: 'percent' })}
+                  className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-[11px] font-black transition-all ${form.discount_type === 'percent' ? 'bg-amber-500 text-white shadow' : 'text-amber-700 hover:bg-amber-50'}`}><Percent size={13} /> درصدی</button>
+                <button type="button" onClick={() => setForm({ ...form, discount_type: 'amount' })}
+                  className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-[11px] font-black transition-all ${form.discount_type === 'amount' ? 'bg-amber-500 text-white shadow' : 'text-amber-700 hover:bg-amber-50'}`}><CircleDollarSign size={13} /> مبلغی (تومان)</button>
+              </div>
+            </label>
+            <label className="text-[11px] font-bold text-gray-600">{form.discount_type === 'percent' ? 'درصد تخفیف (۱ تا ۱۰۰)' : 'مبلغ تخفیف (تومان)'}
+              <input type="number" min={1} value={form.discount_value} onChange={(e) => setForm({ ...form, discount_value: Number(e.target.value) })}
+                className="mt-1 w-full border border-amber-200 rounded-xl px-3 py-2.5 text-sm font-black focus:outline-none focus:ring-2 focus:ring-amber-400 bg-white" dir="ltr" />
+            </label>
+            <label className="text-[11px] font-bold text-gray-600">حداقل مبلغ سبد (تومان — ۰ یعنی بدون حداقل)
+              <input type="number" min={0} value={form.min_total} onChange={(e) => setForm({ ...form, min_total: Number(e.target.value) })}
+                className="mt-1 w-full border border-amber-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 bg-white" dir="ltr" />
+            </label>
+            <label className="text-[11px] font-bold text-gray-600">سقف تعداد استفاده (خالی = نامحدود)
+              <input type="number" min={1} value={form.max_uses} onChange={(e) => setForm({ ...form, max_uses: e.target.value })} placeholder="∞"
+                className="mt-1 w-full border border-amber-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 bg-white" dir="ltr" />
+            </label>
+            <label className="text-[11px] font-bold text-gray-600">مهلت انقضا (اختیاری)
+              <input type="datetime-local" value={form.expires_at} onChange={(e) => setForm({ ...form, expires_at: e.target.value })}
+                className="mt-1 w-full border border-amber-200 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400 bg-white" dir="ltr" />
+            </label>
+            <div className="flex items-end pb-1">
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <div className={`w-10 h-5 rounded-full relative transition-colors ${form.is_active ? 'bg-emerald-500' : 'bg-gray-200'}`} onClick={() => setForm({ ...form, is_active: !form.is_active })}>
+                  <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${form.is_active ? 'right-0.5' : 'left-0.5'}`} />
+                </div>
+                <span className="text-[11px] font-black text-gray-700">{form.is_active ? 'فعال' : 'غیرفعال'}</span>
+              </label>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 pt-1">
+            <button onClick={submit} disabled={busy} className="flex items-center gap-1.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs font-black px-5 py-2.5 rounded-xl transition-colors">
+              {busy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+              {editingId ? 'ذخیره تغییرات' : 'ساخت کد'}
+            </button>
+            <button onClick={() => setFormOpen(false)} className="text-xs font-bold text-gray-500 hover:text-gray-700 px-4 py-2.5">انصراف</button>
+          </div>
+        </div>
+      )}
+
+      {/* لیست کدها */}
+      <div className="p-4 sm:p-5">
+        {loading ? (
+          <div className="flex justify-center py-8"><Loader2 className="animate-spin text-amber-500" size={26} /></div>
+        ) : codes.length === 0 ? (
+          <p className="text-center text-xs text-gray-400 py-8">هنوز کدی نساخته‌اید. «کد جدید» را بزنید.</p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {codes.map((c) => {
+              const expired = c.expires_at ? new Date(c.expires_at).getTime() < Date.now() : false;
+              const usedUp = c.max_uses != null && c.used_count >= c.max_uses;
+              const usable = c.is_active && !expired && !usedUp;
+              return (
+                <div key={c.id} className={`relative rounded-2xl border p-4 transition-all ${usable ? 'border-emerald-200 bg-emerald-50/30' : 'border-gray-100 bg-gray-50/40 opacity-75'}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-black text-sm text-teal-900 tracking-[0.18em] flex items-center gap-2" dir="ltr">
+                        {c.code}
+                        {usable
+                          ? <CheckCircle2 size={13} className="text-emerald-500 shrink-0" />
+                          : <AlertCircle size={13} className="text-gray-400 shrink-0" />}
+                      </p>
+                      {c.description && <p className="text-[10px] text-gray-500 mt-0.5 truncate">{c.description}</p>}
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button onClick={() => toggle(c)} title={c.is_active ? 'غیرفعال کن' : 'فعال کن'}
+                        className={`text-[9px] font-black px-2.5 py-1.5 rounded-lg border transition-colors ${c.is_active ? 'bg-emerald-100 text-emerald-700 border-emerald-200 hover:bg-emerald-200' : 'bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-200'}`}>
+                        {c.is_active ? 'فعال' : 'غیرفعال'}
+                      </button>
+                      <button onClick={() => openEdit(c)} className="text-[10px] font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 rounded-lg px-2.5 py-1.5 transition-colors">ویرایش</button>
+                      <button onClick={() => remove(c)} aria-label="حذف کد" className="p-1.5 text-red-400 hover:text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"><Trash2 size={13} /></button>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-3 text-[9px] font-bold">
+                    <span className="bg-white border border-amber-200 text-amber-800 rounded-full px-2 py-0.5">
+                      {c.discount_type === 'percent' ? `${faDigits(c.discount_value)}٪ تخفیف` : `${formatPrice(c.discount_value)} تومان تخفیف`}
+                    </span>
+                    {c.min_total > 0 && <span className="bg-white border border-gray-200 text-gray-600 rounded-full px-2 py-0.5">حداقل سبد {formatPrice(c.min_total)}</span>}
+                    <span className="bg-white border border-gray-200 text-gray-600 rounded-full px-2 py-0.5">استفاده: {faDigits(c.used_count)}{c.max_uses != null ? `/${faDigits(c.max_uses)}` : ' از ∞'}</span>
+                    {c.expires_at && <span className={`rounded-full px-2 py-0.5 border ${expired ? 'bg-red-50 border-red-200 text-red-500' : 'bg-white border-gray-200 text-gray-600'}`}>انقضا: {new Date(c.expires_at).toLocaleDateString('fa-IR')}</span>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export default function PromosPage() {
-  const [promos, setPromos] = useState(initialPromos);
-  const [editing, setEditing] = useState<Promo | null>(null);
+  const [promos, setPromos] = useState<UIPromo[]>(initialPromos);
+
+  // بارگذاری پروموهای واقعی از API — در نبود API، دمو باقی می‌ماند
+  useEffect(() => {
+    api.getPromos()
+      .then(list => setPromos(list.map(mapApiPromo)))
+      .catch(() => {});
+  }, []);
+  const [editing, setEditing] = useState<UIPromo | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
+const isLocalId = (id: number) => id > 1_000_000_000;
   const openNew = () => setEditing({
     id: Date.now(), title: '', subtitle: '', tag: '', cta: '', ctaLink: '', image: '', imageAlt: '',
     isActive: true, sortOrder: promos.length, bgGradient: 'from-teal-900 via-teal-800 to-teal-900',
@@ -71,19 +294,36 @@ export default function PromosPage() {
     showTimer: false, timerHours: 0, duration: 5,
   });
 
-  const save = () => {
+  const save = async () => {
     if (!editing) return;
-    const exists = promos.find(p => p.id === editing.id);
-    if (exists) setPromos(promos.map(p => p.id === editing.id ? editing : p));
-    else setPromos([...promos, editing]);
+    const isNew = editing.id > 1_000_000_000;
+    try {
+      if (isNew) {
+        const created = await api.createPromo(promoToPayload(editing));
+        setPromos(prev => [...prev.filter(p => p.id !== editing.id), mapApiPromo(created)]);
+      } else {
+        const updated = await api.updatePromo(editing.id, promoToPayload(editing));
+        setPromos(prev => prev.map(p => p.id === editing.id ? mapApiPromo(updated) : p));
+      }
+    } catch {
+      // API در دسترس نیست — ذخیره محلی
+      const exists = promos.find(p => p.id === editing.id);
+      if (exists) setPromos(promos.map(p => p.id === editing.id ? editing : p));
+      else setPromos([...promos, editing]);
+    }
     setEditing(null);
   };
 
-  const upd = (k: keyof Promo, v: any) => setEditing(prev => prev ? { ...prev, [k]: v } : null);
+  const upd = (k: keyof UIPromo, v: any) => setEditing(prev => prev ? { ...prev, [k]: v } : null);
 
-  const handleImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) upd('image', URL.createObjectURL(file));
+    if (!file) return;
+    try {
+      upd('image', await uploadImage(file, 'banners')); // فعلاً endpoint مجزای آپلود پرومو وجود ندارد
+    } catch {
+      upd('image', URL.createObjectURL(file));
+    }
   };
 
   // ─── Edit Form ───
@@ -230,9 +470,15 @@ export default function PromosPage() {
                   <p className="text-white/60 text-xs mt-0.5">{promo.subtitle}</p>
                 </div>
               </div>
-              <div className={`text-[10px] font-black px-2.5 py-1 rounded-full ${promo.isActive ? 'bg-emerald-400/30 text-emerald-200' : 'bg-gray-500/30 text-gray-300'}`}>
+              <button
+                onClick={() => {
+                  setPromos(promos.map(p => p.id === promo.id ? { ...p, isActive: !p.isActive } : p));
+                  if (!isLocalId(promo.id)) api.togglePromo(promo.id).catch(() => {});
+                }}
+                title="تغییر وضعیت"
+                className={`text-[10px] font-black px-2.5 py-1 rounded-full transition-colors ${promo.isActive ? 'bg-emerald-400/30 text-emerald-200 hover:bg-emerald-400/50' : 'bg-gray-500/30 text-gray-300 hover:bg-gray-500/50'}`}>
                 {promo.isActive ? '✦ فعال' : '⛔ غیرفعال'}
-              </div>
+              </button>
             </div>
             <div className="p-4 flex items-center justify-between">
               <div className="flex items-center gap-4 text-xs text-gray-500">
@@ -243,12 +489,14 @@ export default function PromosPage() {
               </div>
               <div className="flex items-center gap-2">
                 <button onClick={() => setEditing(promo)} className="text-xs font-bold text-teal-600 bg-teal-50 hover:bg-teal-100 px-3 py-2 rounded-xl transition-colors">ویرایش</button>
-                <button onClick={() => setPromos(promos.filter(p => p.id !== promo.id))} className="w-8 h-8 bg-red-50 hover:bg-red-100 rounded-xl flex items-center justify-center transition-colors"><Trash2 size={14} className="text-red-500" /></button>
+                <button onClick={() => { setPromos(promos.filter(p => p.id !== promo.id)); if (!isLocalId(promo.id)) api.deletePromo(promo.id).catch(() => {}); }} className="w-8 h-8 bg-red-50 hover:bg-red-100 rounded-xl flex items-center justify-center transition-colors"><Trash2 size={14} className="text-red-500" /></button>
               </div>
             </div>
           </div>
         ))}
       </div>
+
+      <DiscountCodesSection />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
   Plus, Trash2, Eye, EyeOff, Upload, BarChart2,
   Save, X, Link2, Tag, Info, ArrowUpDown
@@ -54,27 +54,12 @@ const placements: {
   },
 ];
 
-interface BannerItem {
-  id: number;
-  title: string;
-  subtitle: string;
-  img: string;
-  link: string;
-  alt: string;
-  description: string;
-  placement: string;
-  sort_order: number;
-  status: 'active' | 'inactive';
-  clicks: number;
-  impressions: number;
-}
-
-const initialBanners: BannerItem[] = [
-  { id: 1, title: 'هیرو ۱ — موبایل', subtitle: 'نسل جدید گوشی‌ها', img: '/images/hero-mobile.jpg', link: '/mobile', alt: 'خرید گوشی موبایل در نوتیف', description: 'نسل جدید گوشی‌های موبایل با بهترین قیمت در فروشگاه نوتیف', placement: 'hero', sort_order: 0, status: 'active', clicks: 1240, impressions: 8900 },
-  { id: 2, title: 'هیرو ۲ — لوازم جانبی', subtitle: 'بهترین لوازم جانبی', img: '/images/hero-accessories.jpg', link: '/accessories', alt: 'لوازم جانبی موبایل اورجینال', description: 'لوازم جانبی اورجینال با ضمانت اصالت', placement: 'hero', sort_order: 1, status: 'active', clicks: 980, impressions: 8900 },
-  { id: 3, title: 'هیرو ۳ — هندزفری', subtitle: 'صدای بی‌نظیر', img: '/images/hero-earbuds.jpg', link: '/headphones', alt: 'خرید هندزفری بلوتوثی', description: 'هندزفری بی‌سیم با کیفیت صدای استثنایی', placement: 'hero', sort_order: 2, status: 'active', clicks: 760, impressions: 8900 },
-  { id: 4, title: 'بنر کناری چپ — بالا', subtitle: 'هندزفری ویژه', img: '/images/banner-left.jpg', link: '/headphones', alt: 'هندزفری بی‌سیم نوتیف', description: 'هندزفری بی‌سیم با آزادی کامل', placement: 'sidebar_left', sort_order: 0, status: 'active', clicks: 420, impressions: 5100 },
-  { id: 5, title: 'بنر کناری راست', subtitle: 'لوازم جانبی خاص', img: '/images/banner-right.jpg', link: '/accessories', alt: 'لوازم جانبی تخصصی موبایل', description: 'لوازم جانبی اختصاصی موبایل با بهترین کیفیت', placement: 'sidebar_right', sort_order: 0, status: 'inactive', clicks: 310, impressions: 4800 },
+const initialBanners: UIBanner[] = [
+  { id: 1, title: 'هیرو ۱ — موبایل', subtitle: 'نسل جدید گوشی‌ها', img: '/images/hero-mobile.jpg', link: '/products?category=mobile', alt: 'خرید گوشی موبایل در نوتیف', description: 'نسل جدید گوشی‌های موبایل با بهترین قیمت در فروشگاه نوتیف', placement: 'hero', sort_order: 0, status: 'active', clicks: 1240, impressions: 8900 },
+  { id: 2, title: 'هیرو ۲ — لوازم جانبی', subtitle: 'بهترین لوازم جانبی', img: '/images/hero-accessories.jpg', link: '/products?category=accessories', alt: 'لوازم جانبی موبایل اورجینال', description: 'لوازم جانبی اورجینال با ضمانت اصالت', placement: 'hero', sort_order: 1, status: 'active', clicks: 980, impressions: 8900 },
+  { id: 3, title: 'هیرو ۳ — هندزفری', subtitle: 'صدای بی‌نظیر', img: '/images/hero-earbuds.jpg', link: '/products?category=headphones', alt: 'خرید هندزفری بلوتوثی', description: 'هندزفری بی‌سیم با کیفیت صدای استثنایی', placement: 'hero', sort_order: 2, status: 'active', clicks: 760, impressions: 8900 },
+  { id: 4, title: 'بنر کناری چپ — بالا', subtitle: 'هندزفری ویژه', img: '/images/banner-left.jpg', link: '/products?category=headphones', alt: 'هندزفری بی‌سیم نوتیف', description: 'هندزفری بی‌سیم با آزادی کامل', placement: 'sidebar_left', sort_order: 0, status: 'active', clicks: 420, impressions: 5100 },
+  { id: 5, title: 'بنر کناری راست', subtitle: 'لوازم جانبی خاص', img: '/images/banner-right.jpg', link: '/products?category=accessories', alt: 'لوازم جانبی تخصصی موبایل', description: 'لوازم جانبی اختصاصی موبایل با بهترین کیفیت', placement: 'sidebar_right', sort_order: 0, status: 'inactive', clicks: 310, impressions: 4800 },
 ];
 
 function SizeBadge({ placement }: { placement: string }) {
@@ -88,19 +73,34 @@ function SizeBadge({ placement }: { placement: string }) {
   );
 }
 
+import { api, mapApiBanner, bannerToPayload, uploadImage, type UIBanner } from '@/lib/api';
+
 export default function BannersPage() {
-  const [items, setItems] = useState<BannerItem[]>(initialBanners);
-  const [editing, setEditing] = useState<BannerItem | null>(null);
+  const [items, setItems] = useState<UIBanner[]>(initialBanners);
+
+  // بارگذاری بنرهای واقعی از API — در نبود API، دادهٔ دمو می‌ماند
+  useEffect(() => {
+    api.getBanners()
+      .then(list => setItems(list.map(mapApiBanner)))
+      .catch(() => {});
+  }, []);
+  const [editing, setEditing] = useState<UIBanner | null>(null);
   const [newForPlacement, setNewForPlacement] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const editFileRef = useRef<HTMLInputElement>(null);
 
-  const toggleStatus = (id: number) =>
+  const isLocalId = (id: number) => id > 1_000_000_000; // بنرهای ساخت محلی هنوز در DB نیستند
+  const toggleStatus = (id: number) => {
     setItems(prev => prev.map(b => b.id === id ? { ...b, status: b.status === 'active' ? 'inactive' : 'active' } : b));
+    if (!isLocalId(id)) api.toggleBanner(id).catch(() => {});
+  };
 
-  const deleteItem = (id: number) => setItems(prev => prev.filter(b => b.id !== id));
+  const deleteItem = (id: number) => {
+    setItems(prev => prev.filter(b => b.id !== id));
+    if (!isLocalId(id)) api.deleteBanner(id).catch(() => {});
+  };
 
-  const openEdit = (banner: BannerItem) => setEditing({ ...banner });
+  const openEdit = (banner: UIBanner) => setEditing({ ...banner });
 
   const openNew = (placement: string) => {
     setNewForPlacement(placement);
@@ -110,19 +110,28 @@ export default function BannersPage() {
     });
   };
 
-  const saveEditing = () => {
+  const saveEditing = async () => {
     if (!editing) return;
-    const exists = items.find(b => b.id === editing.id);
-    if (exists) {
-      setItems(prev => prev.map(b => b.id === editing.id ? editing : b));
-    } else {
-      setItems(prev => [...prev, editing]);
+    const isNew = newForPlacement !== null || isLocalId(editing.id);
+    try {
+      if (isNew) {
+        const created = await api.createBanner(bannerToPayload(editing));
+        setItems(prev => [...prev.filter(b => b.id !== editing.id), mapApiBanner(created)]);
+      } else {
+        const updated = await api.updateBanner(editing.id, bannerToPayload(editing));
+        setItems(prev => prev.map(b => b.id === updated.id ? mapApiBanner(updated) : b));
+      }
+    } catch {
+      // API در دسترس نیست — همان رفتار قبلی (ذخیره محلی)
+      const exists = items.find(b => b.id === editing.id);
+      if (exists) setItems(prev => prev.map(b => b.id === editing.id ? editing : b));
+      else setItems(prev => [...prev, editing]);
     }
     setEditing(null);
     setNewForPlacement(null);
   };
 
-  const upd = (key: keyof BannerItem, val: any) => setEditing(prev => prev ? { ...prev, [key]: val } : null);
+  const upd = (key: keyof UIBanner, val: any) => setEditing(prev => prev ? { ...prev, [key]: val } : null);
 
   // ─── Edit modal / form ───
   if (editing) {
@@ -173,7 +182,16 @@ export default function BannersPage() {
                 </div>
               )}
             </div>
-            <input ref={editFileRef} type="file" accept="image/*" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) upd('img', URL.createObjectURL(f)); }} />
+            <input ref={editFileRef} type="file" accept="image/*" className="hidden" onChange={async e => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              try {
+                const url = await uploadImage(f, 'banners');
+                upd('img', url);
+              } catch {
+                upd('img', URL.createObjectURL(f)); // پیش‌نمایش محلی در نبود API
+              }
+            }} />
           </div>
 
           {/* Basic info */}

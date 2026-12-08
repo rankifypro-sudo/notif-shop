@@ -1,44 +1,43 @@
-# 🐍 Notif Shop — Backend API v2
+# 🐍 Notif Shop — Backend API v3 (Django + DRF)
 
-بک‌اند فروشگاه نوتیف با **FastAPI + SQLAlchemy 2 + PostgreSQL + Redis** — به‌صورت **اپ‌های ماژولار** (الهام‌گرفته از ساختار اپ‌های Django).
+بک‌اند فروشگاه نوتیف با **Django 5 + Django REST Framework + PostgreSQL + Redis** — بازنویسی کامل از FastAPI به جنگو (قرارداد API بدون تغییر: مسیرها، شکل پاسخ‌ها و پیام‌های فارسی دقیقاً مطابق نسخهٔ قبلی‌اند تا فرانت Next.js بدون هیچ تغییری به کار خود ادامه دهد).
 
 ## 🏗️ معماری
 
 ```
 backend/
-├── requirements.txt          # همه وابستگی‌ها (یکی برای کل پروژه)
-├── docker-compose.yml        # Postgres + Redis + Backend (داکر)
-├── Dockerfile                # ایمیج بک‌اند
+├── manage.py
+├── requirements.txt          # همه وابستگی‌ها
+├── Dockerfile                # ایمیج بک‌اند (gunicorn)
+├── docker-compose.yml        # Postgres + Redis + Backend
 ├── .env.example              # الگوی متغیرهای محیطی
-├── conftest.py               # fixtureهای تست (SQLite in-memory)
+├── conftest.py               # fixtureهای تست (pytest-django)
 ├── pytest.ini
-└── app/
-    ├── main.py               # نقطه ورود FastAPI + ثبت روترهای همه اپ‌ها
-    ├── core/                 # اشتراکی: config، security، deps، cache (Redis)، uploads
-    ├── db/                   # Base مدل‌ها، session (pooling)، init_db + seed
-    └── apps/                 # هر قابلیت = یک اپ مستقل
-        ├── auth/             #   models ندارند — لاگین JWT
-        ├── users/            #   کاربران و نقش‌ها
-        ├── products/         #   محصولات + دسته‌بندی‌ها + متغیرها
-        ├── orders/           #   سفارشات
-        ├── banners/          #   بنرها + آمار کلیک/نمایش (کش)
-        ├── promos/           #   پروموشن‌ها
-        ├── blog/             #   مقالات + دسته/برچسب مقاله
-        ├── crm/              #   مشتریان + یادداشت‌ها
-        ├── dashboard/        #   آمار تجمیعی (کش ردیس)
-        └── seo/              #   امتیاز سئو (بدون مدل — فقط سرویس)
+├── config/                   # تنظیمات پروژه (settings/urls/wsgi/asgi)
+├── apps/
+│   ├── common/               # مدل پایه (زمان)، استثناها، مجوزها، کش، آپلود، health/uploads
+│   ├── auth/                 # لاگین JWT (PyJWT) — بدون django.contrib.auth
+│   ├── users/                # کاربران و نقش‌ها
+│   ├── products/             # محصولات + دسته‌بندی‌ها + متغیرها
+│   ├── orders/               # سفارشات
+│   ├── banners/              # بنرها + آمار کلیک/نمایش (کش)
+│   ├── promos/               # پروموشن‌ها
+│   ├── blog/                 # مقالات + دسته/برچسب مقاله
+│   ├── crm/                  # مشتریان + یادداشت‌ها
+│   ├── dashboard/            # آمار تجمیعی (کش)
+│   └── seo/                  # امتیاز سئو (بدون مدل — فقط سرویس)
 ```
 
 هر اپ از این فایل‌ها تشکیل می‌شود:
 
 | فایل | مسئولیت |
 |------|---------|
-| `models.py` | جدول‌های دیتابیس (SQLAlchemy) |
-| `schemas.py` | اعتبارسنجی ورودی/خروجی (Pydantic v2) |
-| `service.py` | منطق کسب‌وکار |
-| `router.py` | endpointهای HTTP |
+| `models.py` | جدول‌های دیتابیس (ORM جنگو) |
+| `serializers.py` | اعتبارسنجی ورودی/خروجی (DRF serializers) |
+| `services.py` | منطق کسب‌وکار |
+| `views.py` | endpointهای HTTP (نازک — منطق در services) |
+| `urls.py` | مسیرها |
 | `tests/test_<app>.py` | تست‌های خودکار اپ |
-| `README.md` | شرح اپ و ارتباطش با سایر اپ‌ها |
 
 ## 🚀 اجرا
 
@@ -50,23 +49,81 @@ docker compose up -d db redis   # فقط دیتابیس و کش (بک‌اند �
 docker compose up -d            # db + redis + backend روی پورت 8000
 ```
 
-### حالت ۲: محلی
+### حالت ۲: محلی (sqlite — بدون هیچ سرویس جانبی)
 ```bash
 cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env            # DATABASE_URL را تنظیم کنید
-uvicorn app.main:app --reload --port 8000
+cp .env.example .env            # اختیاری؛ پیش‌فرض sqlite محلی است
+python manage.py migrate
+python manage.py seed_demo      # ساخت ادمین + دسته‌ها + دادهٔ نمونه (idempotent)
+python manage.py runserver 0.0.0.0:8000
 ```
 
-مستندات Swagger: http://localhost:8000/docs — سلامت: http://localhost:8000/health
+سلامت سرویس: `http://localhost:8000/health` — ریشه: `http://localhost:8000/`
 
 ### ادمین پیش‌فرض
-ایمیل `admin@notif-shop.ir` / رمز `admin123456` (قابل تغییر در `.env`)
+ایمیل `admin@notif-shop.ir` / رمز `admin123456` (قابل تغییر در `.env`) — با `python manage.py seed_demo` ساخته می‌شود.
+نقش این حساب **super_admin** است (مالک فروشگاه).
+
+### پیامک و کد تایید (OTP)
+ورود/ثبت‌نام مشتریان با کد یکبارمصرف ۵ رقمی است (انقضای ۵ دقیقه، محدودیت ۱ کد در هر ۶۰ ثانیه، حداکثر ۵ تلاش).
+رفتار ارسال با متغیر محیطی کنترل می‌شود:
+
+| متغیر | پیش‌فرض | توضیح |
+|-------|---------|-------|
+| `SMS_DRIVER` | `console` | `console`: کد در کنسول/لاگ چاپ و در پاسخ API هم برگردانده می‌شود (`dev_code`) — فقط برای توسعه. `kavenegar` / `smsir`: ارسال واقعی |
+| `KAVENEGAR_API_KEY` | — | کلید API کاوه‌نگار (وقتی `SMS_DRIVER=kavenegar`) |
+| `KAVENEGAR_SENDER` | — | شمارهٔ خط فرستنده کاوه‌نگار |
+| `SMSIR_API_KEY` | — | کلید API sms.ir (هدر `X-API-KEY`) — وقتی `SMS_DRIVER=smsir` |
+| `SMSIR_LINE_NUMBER` | — | شماره خط اپراتور sms.ir برای ارسال گروهی (buld/order notices) — عددی |
+| `SMSIR_TEMPLATE_ID` | — | شناسه قالب تأیید sms.ir برای OTP (خط خدماتی، عبور از بلک‌لیست) — عددی |
+
+در حالت واقعی (`kavenegar`/`smsir`) اگر ارسال شکست بخورد، خطای 502 فارسی برمی‌گردد و **کد هرگز در پاسخ نمایش داده نمی‌شود**.
+با `SMS_DRIVER=smsir` و تنظیم `SMSIR_TEMPLATE_ID`، پیامک‌های OTP از مسیر `POST /v1/send/verify` sms.ir با پارامتر `CODE` ارسال می‌شوند؛
+اعلان‌های سفارش (ثبت/لغو) و سایر پیام‌های مشتری از مسیر `POST /v1/send/bulk` با `SMSIR_LINE_NUMBER` ارسال می‌شوند.
+مستندات: <https://sms.ir/rest-api/>
+
+### اعلان سفارش به بله + پیامک مشتری
+با هر ثبت سفارش (`POST /orders`، عمومی) و هر لغو سفارش (چه از پنل ادمین `PATCH /orders/{id}/status` → `cancelled` و چه توسط خود مشتری `POST /orders/mine/{id}/cancel`) دو کار انجام می‌شود:
+1. پیامک تأیید برای مشتری ارسال می‌شود (از طریق `SMS_DRIVER` فعال).
+2. جزئیات کامل سفارش (شماره، وضعیت، نام/تلفن/آدرس گیرنده، اقلام با قیمت، کد تخفیف، مبلغ کل، زمان) به چت بلهٔ ربات سفارش‌ها ارسال می‌شود.
+
+| متغیر | پیش‌فرض | توضیح |
+|-------|---------|-------|
+| `BALE_BOT_TOKEN` | — | توکن ربات بله (از @botfather بله) — بدون آن، پیام‌ها در کنسول/لاگ چاپ می‌شوند |
+| `BALE_API_BASE` | `https://tapi.bale.ai` | مبنای API بله |
+| `BALE_ORDER_CHAT_ID` | — | شناسهٔ چت هدف ربات سفارش‌ها (برای سفارش‌های جدید/لغوشده) |
+| `BALE_SUPPORT_CHAT_ID` | — | شناسهٔ چت پشتیبانی سایت (برای پیام‌های «پشتیبان آنلاین» سایت) |
+
+نکته: `chat_id` چت‌های گروهی در بله منفی است؛ بعد از افزودن ربات به گروه، با ارسال یک پیام و صدا زدن `getUpdates` شناسه را پیدا کنید.
+
+### کد تخفیف (DiscountCode)
+- مدل `discount_codes` با `discount_type` = `percent` یا `amount`، `min_total`، `max_uses`، `expires_at`، `used_count`.
+- **عمومی:** `POST /promos/codes/validate` با `{"code": "NOTAF10", "total": 1000000}` → مبلغ تخفیف و `final_total`.
+- **ادمین:** `GET/POST /promos/codes`، `PUT/DELETE /promos/codes/{id}`، `PATCH /promos/codes/{id}/toggle`.
+- در ثبت سفارش می‌توان `discount_code` فرستاد؛ تخفیف به‌صورت اتمیک اعمال و مصرف (`used_count`) می‌شود.
+- دو کد نمونه با `seed_demo` ساخته می‌شوند: `NOTAF10` (۱۰٪) و `NOTAF100K` (۱۰۰ هزار تومان، حداقل سبد ۵۰۰ هزار).
+- تست‌ها: `apps/orders/tests/test_orders.py` (اعمال درصد/مبلغ، رد کد نامعتبر، حداقل سبد، endpoint اعتبارسنجی).
+
+### چت سایت (دو تب)
+| مسیر | شرح |
+|------|-----|
+| `POST /crm/chat/ai` | تب «دستیار هوشمند» — پاسخ از GapGPT (سازگار با OpenAI، کلید فقط در سرور) |
+| `POST /crm/chat/support` | تب «پشتیبان آنلاین» — پیام به چت بلهٔ پشتیبانی؛ `reply_to` پاسخ‌ها به سایت برمی‌گردد |
+| `GET /crm/chat/messages?session_key=…&channel=ai\|support` | تاریخچهٔ پیام‌های همان نشست (+ `support_online`) |
+
+| متغیر | پیش‌فرض | توضیح |
+|-------|---------|-------|
+| `GAPGPT_API_KEY` | — | کلید GapGPT — بدون آن، پاسخ fallback فارسی برمی‌گردد و تست‌ها سبز می‌مانند |
+| `GAPGPT_BASE_URL` | `https://api.gapgpt.app/v1` | مبنای API (سازگار با OpenAI) |
+| `GAPGPT_MODEL` | `gpt-4o-mini` | نام مدل |
+
+تاریخچهٔ پیام‌ها در `chat_sessions`/`chat_messages` (اپ CRM) نگه‌داری می‌شود؛ offset پاسخ‌های بله در `chat_state` ذخیره می‌شود.
 
 ## 🧪 تست‌ها
 ```bash
-pytest                 # ۳۹ تست، هر اپ دیتابیس SQLite in-memory ایزوله دارد
+pytest                 # ۵۱ تست؛ دیتابیس تست ایزولهٔ pytest-django (بدون نیاز به Docker)
 ```
 
 ## 🔌 اتصال فرانت
@@ -78,16 +135,28 @@ pytest                 # ۳۹ تست، هر اپ دیتابیس SQLite in-memory
 
 | گروه | مسیرها |
 |------|--------|
-| auth | `POST /auth/login`، `GET /auth/me` |
-| users | `GET/POST /users`، `GET/PUT/DELETE /users/{id}`، `PATCH /users/{id}/toggle` |
-| products | `GET/POST /products`، `GET/PUT/DELETE /products/{id}`، `POST /products/{id}/variations`، آپلود تصویر/گالری |
+| auth | `POST /auth/login` (ادمین)، `GET /auth/me`، `PUT /auth/me/update` (ویرایش نام)، `POST /auth/request-otp`، `POST /auth/register` (ثبت‌نام مشتری با کد)، `POST /auth/login-otp` (ورود مشتری با کد)، `POST /auth/logout` |
+| users | `GET/POST /users`، `GET/PUT/DELETE /users/{id}`، `PATCH /users/{id}/toggle` — فقط ادمین، **به‌اضافهٔ `GET/POST /users/favorites` و `DELETE /users/favorites/{product_id}` (علاقه‌مندی‌های مشتری)** |
+| products | `GET/POST /products`، `GET/PUT/DELETE /products/{idOrSlug}`، `POST /products/{id}/attributes`، `POST/DELETE /products/{id}/variations…`، `POST /products/upload/image` و `/upload/gallery` |
 | categories | `GET/POST /categories`، `PUT/DELETE /categories/{id}` |
-| orders | `POST /orders` (چک‌اوت)، `GET /orders`، `PATCH /orders/{id}/status` |
-| banners | `GET /banners[/active]`، مدیریت، `click`/`impression`، `reorder` |
-| promos | `GET /promos[/active]` + مدیریت |
-| blog | `GET/POST /blog/posts`، `/blog/categories`، `/blog/tags` |
-| crm | `GET/POST /crm/customers`، `notes`، `stats` |
-| dashboard | `GET /dashboard/stats`، `sales-chart`، `category-sales` |
-| seo | `POST /seo/analyze` |
+| orders | `GET /orders/mine` (سفارش‌های خود مشتری — IsActiveUser)، `POST /orders/mine/{id}/cancel` (لغو توسط خود مشتری تا قبل از پردازش + نوتیف بله/پیامک)، `POST /orders` (چک‌اوت عمومی؛ پشتیبانی از `discount_code` در ورودی و `discount_amount` در خروجی)، `GET /orders` (با فیلتر status و search و limit≤500)، `PATCH /orders/{id}/status` — مدیریت فقط ادمین؛ ثبت/لغو خودکار پیامک + پیام به بلهٔ ربات سفارش‌ها |
+| banners | `GET /banners` (ادمین)، `GET /banners/active?placement=…` (عمومی)، مدیریت، `POST {id}/click`/`impression` (عمومی)، `PATCH {id}/toggle`، `PATCH /reorder` |
+| promos | `GET /promos` (ادمین)، `GET /promos/active` (عمومی)، مدیریت + `PATCH {id}/toggle`، `GET/POST /promos/codes`، `PUT/DELETE /promos/codes/{id}`، `PATCH /promos/codes/{id}/toggle` (ادمین کد تخفیف)، `POST /promos/codes/validate` (عمومی) |
+| blog | `GET/POST /blog/posts`، `GET /blog/posts/slug/{slug}` (+ شمارندهٔ بازدید)، `GET/POST /blog/categories`، `/blog/tags` |
+| crm | `GET/POST /crm/customers`، `notes`، `stats` — فقط ادمین؛ **به‌اضافهٔ چت عمومی:** `POST /crm/chat/ai`، `POST /crm/chat/support`، `GET /crm/chat/messages` |
+| dashboard | `GET /dashboard/stats`، `sales-chart` (۱۲ ماه شمسی محاسبه‌شده از orders؛ لغوشده‌ها حذف)، `category-sales` (سهم فروش دسته‌ها از order_items)، `top-products` (۵ تای پرفروش از order_items) |
+| seo | `POST /seo/analyze` (عمومی) |
 
-مسیرهای مدیریتی با Bearer token ادمین محافظت می‌شوند (`POST /auth/login`).
+مسیرهای مدیریتی با Bearer token ادمین محافظت می‌شوند (از `POST /auth/login`).
+خطاها همیشه به شکل `{"detail": "…"}` هستند؛ خطاهای اعتبارسنجی با کد **422** و پیام فارسی برمی‌گردند (مثل قبل).
+
+## 🔐 نکته‌های امنیتی
+- ورود با JWT (HS256) — اعتبار ۲۴ ساعت (`ACCESS_TOKEN_EXPIRE_MINUTES`)
+- رمزها با PBKDF2 جنگو هش می‌شوند
+- فایل‌های آپلودی فقط JPG/PNG/WebP تا ۵ مگابایت؛ سرو آن‌ها از `uploads/` با محافظت در برابر path traversal
+- هیچ مسیر `/admin/`ای وجود ندارد — پنل مدیریت، اختصاصی فرانت است
+
+## ⚠️ تفاوت‌های آگاهانه نسبت به FastAPI
+- **خطای نبود توکن 403 است** (مثل قبل) — DRF در نبود کاربر ناشناس `NotAuthenticated` (401) نمی‌دهد چون `UNAUTHENTICATED_USER=None` تنظیم شده و مجوزها `False` برمی‌گردانند؛ به‌هرحال فرانت به این کد وابسته نیست.
+- جایگاه (`placement`) بنرها: `hero|sidebar|sidebar_left|sidebar_right|promo` — نسخهٔ قبلی `sidebar_left/sidebar_right` را رد می‌کرد (با گزینه‌های ادمین فرانت ناسازگار بود).
+- کش بنرها: به‌جای wildcard با کلیدهای صریح به‌ازای هر جایگاه باطل می‌شود (cache pattern جنگو wildcard ندارد).

@@ -1,7 +1,7 @@
 // Shared blog store for the admin dashboard.
 // Used by the blog list page and the blog editor so they can share draft/published posts.
 // NOTE: this is client-side demo state (in-memory) — it will be replaced by the
-// FastAPI backend (see backend/app/api/v1/endpoints/blog.py) in a later step.
+// Django backend (see backend/apps/blog/views.py) in a later step.
 
 export interface Post {
   id: number;

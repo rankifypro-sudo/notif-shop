@@ -39,9 +39,15 @@ frontend/
     │   ├── (store)/                   # گروه مسیر صفحات فروشگاه
     │   │   ├── layout.tsx             #   قالب فروشگاه (PromoBanner، TopBar، Header، Footer، MobileNav)
     │   │   ├── page.tsx               #   /
+    │   │   ├── products/page.tsx      #   /products (جستجو/فیلتر دسته/مرتب‌سازی/پجینیشن)
+    │   │   ├── products/[slug]/page.tsx #  /products/{slug|id} — صفحه محصول (سبد + علاقه‌مندی)
+    │   │   ├── blog/page.tsx          #   /blog (سایدبار + پجینیشن + Breadcrumb)
+    │   │   ├── blog/[slug]/page.tsx   #   /blog/{slug} — صفحه سینگل مقاله (سایدبار)
+    │   │   ├── account/page.tsx       #   /account — ورود/ثبت‌نام با کد تایید + پروفایل
+    │   │   ├── favorites/page.tsx     #   /favorites — علاقه‌مندی‌های مشتری
+    │   │   ├── cart/page.tsx          #   /cart — سبد خرید اختصاصی (کد تخفیف، محصولات مشابه/مرتبط)
     │   │   ├── contact/page.tsx       #   /contact
-    │   │   ├── about/page.tsx         #   /about
-    │   │   └── blog/page.tsx          #   /blog
+    │   │   └── about/page.tsx         #   /about
     │   └── admin/
     │       ├── login/page.tsx         #   /admin/login (بدون محافظ)
     │       └── (dashboard)/           # گروه مسیر پنل مدیریت (محافظ)
@@ -50,7 +56,7 @@ frontend/
     │           ├── products/          #   /admin/products و /admin/products/new
     │           ├── blog/              #   /admin/blog، /admin/blog/new، /admin/blog/edit/[id]
     │           └── ...                #   orders, banners, promos, analytics, crm, users, settings
-    ├── components/                    # کامپوننت‌های فروشگاه (client components)
+    ├── components/                    # کامپوننت‌های فروشگاه (client components) — شامل ChatWidget (چت دوتبٔ «دستیار هوشمند» + «پشتیبان آنلاین» بله) و ProductCarousel
     ├── dashboard/
     │   ├── components/                # Sidebar، DashHeader، ClassicEditor
     │   └── blogStore.ts               # استور مشترک نوشته‌های بلاگ (دموی سمت کلاینت)
@@ -58,18 +64,28 @@ frontend/
     └── utils/                         # توابع کمکی
 ```
 
+## 💬 چت سایت نوتیف (ChatWidget)
+در همهٔ صفحات فروشگاه دکمهٔ شناور چت دیده می‌شود. دو تب دارد:
+
+1. **دستیار هوشمند** — پاسخ بلادرنگ از GapGPT (از طریق سرور؛ کلید هرگز سمت مرورگر نیست).
+2. **پشتیبان آنلاین** — پیام مستقیماً به چت بلهٔ پشتیبانی می‌رود؛ پاسخ پشتیبان با ری‌پلای در بله، در همین‌جا نمایش داده می‌شود (رفرش خودکار هر ۴ ثانیه).
+
+نشست چت در `localStorage.notif_chat_session_v1` و نام/شماره تماس کاربر در `localStorage.notif_chat_identity_v1` نگه‌داری می‌شود.
+بدون پیکربندی سرور (`GAPGPT_API_KEY` / `BALE_BOT_TOKEN`)، ویجت با پیام fallback/آفلاین کار می‌کند اما باز هم کار می‌کند.
+
 ## 🔐 پنل مدیریت
 
 آدرس: `/admin/login` — محافظت سمت کلاینت با `admin_token` در `localStorage`
-(دمو: ایمیل `admin@notif.ir` / رمز `admin123`).
+(دمو: ایمیل `admin@notif-shop.ir` / رمز `admin123456` — حساب **سوپرادمین** مالک).
 در صورت نبود توکن، کاربر خودکار به `/admin/login` هدایت می‌شود.
+در فوتر فروشگاه هیچ لینکی به پنل نیست؛ دسترسی به پنل داخل `/account` فقط برای ادمین/سوپرادمین نمایش داده می‌شود.
 
-## 🔗 ارتباط با بک‌اند (FastAPI)
+## 🔗 ارتباط با بک‌اند (Django + DRF)
 
 بک‌اند در پوشه `../backend` (پورت 8000) است؛ همه درخواست‌ها از پروکسی داخلی Next عبور می‌کنند:
 
 ```
-مرورگر → Next.js (/api/v1/*) → FastAPI (http://localhost:8000/api/v1/*)
+مرورگر → Next.js (/api/v1/*) → Django API (http://localhost:8000/api/v1/*)
 ```
 
 - آدرس بک‌اند با `API_INTERNAL_URL` تعیین می‌شود (پیش‌فرض `http://localhost:8000` — الگو در `.env.example`)
@@ -85,6 +101,20 @@ frontend/
 | داشبورد — کارت‌های آمار | `GET /dashboard/stats` |
 | پنل مدیریت — لیست محصولات | `GET /products?limit=100` |
 | پنل مدیریت — لیست نوشته‌ها | `GET /blog/posts` |
+| حساب مشتری — ورود/ثبت‌نام با OTP | `POST /auth/request-otp`، `POST /auth/register`، `POST /auth/login-otp` |
+| حساب مشتری — پروفایل | `GET /auth/me`، `PUT /auth/me/update` |
+| علاقه‌مندی‌ها | `GET/POST /users/favorites`، `DELETE /users/favorites/{id}` |
+| فروشگاه — همه محصولات | `GET /products` (با search/category/sort/page) |
+| فروشگاه — سینگل محصول | `GET /products/{slug}` |
+| بنرهای هیرو/کناری/پرومو (صفحه اصلی) | `GET /banners/active?placement=…` |
+| نوار بالایی پروموها | `GET /promos/active` |
+| نوار پرومو موبایل (زیر هدر) | `GET /promos/active` (فقط هنگام وجود پروموی فعال) |
+| حساب مشتری — سفارش‌های من + لغو | `GET /orders/mine`، `POST /orders/mine/{id}/cancel` |
+| سبد خرید — محصولات مشابه/مرتبط | `GET /products?category={slug}` / `GET /products?brand={brand}` (خالی → `?featured=true`) |
+| سبد خرید — کد تخفیف | `POST /promos/codes/validate` (اعمال/حذف؛ ارسال `discount_code` در `POST /orders`) |
+| چت — دستیار هوشمند | `POST /crm/chat/ai` |
+| چت — پشتیبان آنلاین (بله) | `POST /crm/chat/support` + `GET /crm/chat/messages` (رفرش ۴ ثانیه‌ای) |
+| پنل مدیریت — کدهای تخفیف | `GET/POST /promos/codes`، `PUT/DELETE /promos/codes/{id}`، `PATCH /promos/codes/{id}/toggle` (در `/admin/promos`) |
 
 همهٔ فراخوانی‌ها در صورت در دسترس نبودن API به دادهٔ محلی fallback می‌کنند تا سایت همیشه بالا بماند.
 کامپوننت `src/lib/api.ts` کلاینت تایپ‌دار همه endpointهاست.

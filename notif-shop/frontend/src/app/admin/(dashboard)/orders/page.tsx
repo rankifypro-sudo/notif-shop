@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   Search, Eye, FileText, ArrowRight, Printer, MapPin,
   Phone, User, CreditCard, Truck, CalendarClock, MessageSquare,
   Package, ChevronLeft, ChevronRight
 } from 'lucide-react';
 import { recentOrders, formatPrice } from '@/dashboard/dashboardData';
+import { api, mapApiOrder, type DemoOrder } from '@/lib/api';
 
 const statusList = [
   { key: 'all', label: 'همه', emoji: '📋' },
@@ -29,8 +30,15 @@ export default function OrdersPage() {
   const [search, setSearch] = useState('');
   const [activeStatus, setActiveStatus] = useState('all');
   const [page, setPage] = useState(1);
-  const [orders, setOrders] = useState(recentOrders);
-  const [selectedOrder, setSelectedOrder] = useState<typeof recentOrders[0] | null>(null);
+  // منبع اولیه: دادهٔ دمو — در اثر اتصال API با سفارش‌های واقعی جایگزین می‌شود
+  const [orders, setOrders] = useState<DemoOrder[]>(recentOrders as DemoOrder[]);
+  const [selectedOrder, setSelectedOrder] = useState<DemoOrder | null>(null);
+
+  useEffect(() => {
+    api.getOrders('?limit=100')
+      .then(data => setOrders(data.map(mapApiOrder)))
+      .catch(() => { /* API در دسترس نیست — دیتای دمو نمایش داده می‌شود */ });
+  }, []);
 
   const filtered = useMemo(() =>
     orders.filter(o =>
@@ -49,9 +57,14 @@ export default function OrdersPage() {
   }, [orders]);
 
   const changeOrderStatus = (orderId: string, newStatus: string) => {
+    // به‌روزرسانی خوش‌بینانهٔ UI + ثبت روی سرور در صورت داشتن id عددی واقعی
+    const target = orders.find(o => o.id === orderId);
     setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: newStatus } : o));
     if (selectedOrder && selectedOrder.id === orderId) {
       setSelectedOrder(prev => prev ? { ...prev, status: newStatus } : null);
+    }
+    if (target?.numericId) {
+      api.updateOrderStatus(target.numericId, newStatus).catch(() => { /* ثبت روی سرور ناموفق بود */ });
     }
   };
 

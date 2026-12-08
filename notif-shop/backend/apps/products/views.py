@@ -1,0 +1,174 @@
+"""
+API محصولات و دسته‌بندی‌ها.
+
+- مسیرهای عمومی (GET): لیست/جزئیات (برای فرانت فروشگاه)
+- مسیرهای مدیریتی (POST/PUT/DELETE/آپلود): نیازمند توکن ادمین
+"""
+from rest_framework import status
+from rest_framework.decorators import api_view, parser_classes, permission_classes
+from rest_framework.parsers import MultiPartParser
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.common.exceptions import BusinessRuleError
+from apps.common.permissions import IsAdminRole
+from apps.common.uploads import save_upload
+from apps.products import services
+from apps.products.serializers import (
+    AttributeCreateSerializer, AttributeSerializer,
+    CategoryCreateSerializer, CategorySerializer, CategoryUpdateSerializer,
+    ProductCreateSerializer, ProductResponseSerializer, ProductUpdateSerializer,
+    VariationCreateSerializer, VariationSerializer,
+)
+
+
+def _int_param(request, name):
+    raw = request.query_params.get(name)
+    if raw is None or raw == "":
+        return None
+    try:
+        return int(raw)
+    except ValueError:
+        return None
+
+
+class ProductCollection(APIView):
+    """GET /products (عمومی) | POST /products (ادمین)."""
+
+    def get_permissions(self):
+        return [AllowAny()] if self.request.method == "GET" else [IsAdminRole()]
+
+    def get(self, request):
+        page = max(1, _int_param(request, "page") or 1)
+        limit = min(100, max(1, _int_param(request, "limit") or 12))
+        featured_raw = request.query_params.get("featured")
+        featured = None if featured_raw is None else featured_raw.lower() in ("1", "true", "yes")
+
+        items, total, pages = services.list_products(
+            page=page, limit=limit,
+            category=request.query_params.get("category"),
+            search=request.query_params.get("search"),
+            featured=featured,
+            brand=request.query_params.get("brand"),
+            min_price=_int_param(request, "min_price"),
+            max_price=_int_param(request, "max_price"),
+            sort=request.query_params.get("sort") or "newest",
+        )
+        return Response({
+            "items": ProductResponseSerializer(items, many=True).data,
+            "total": total, "page": page, "pages": pages,
+        })
+
+    def post(self, request):
+        serializer = ProductCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        product = services.create_product(serializer.validated_data)
+        return Response(ProductResponseSerializer(product).data, status=status.HTTP_201_CREATED)
+
+
+class ProductDetail(APIView):
+    """GET /products/<id|slug> (عمومی) | PUT/DELETE /products/<id> (ادمین)."""
+
+    def get_permissions(self):
+        return [AllowAny()] if self.request.method == "GET" else [IsAdminRole()]
+
+    def _product_id(self, identifier: str) -> int:
+        if not str(identifier).isdigit():
+            raise BusinessRuleError("محصول یافت نشد", 404)
+        return int(identifier)
+
+    def get(self, request, identifier: str):
+        return Response(ProductResponseSerializer(services.get_product(identifier)).data)
+
+    def put(self, request, identifier: str):
+        serializer = ProductUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = {k: v for k, v in serializer.validated_data.items() if k in request.data}
+        if "category" in serializer.validated_data and "category_id" in request.data:
+            data["category"] = serializer.validated_data["category"]  # source=category
+        product = services.update_product(self._product_id(identifier), data)
+        return Response(ProductResponseSerializer(product).data)
+
+    def delete(self, request, identifier: str):
+        services.delete_product(self._product_id(identifier))
+        return Response({"message": "محصول با موفقیت حذف شد"})
+
+
+# ─────────────────────────── محصولات (مدیریت) ───────────────────────────
+@api_view(["POST"])
+@permission_classes([IsAdminRole])
+def add_attribute(request, product_id: int):
+    serializer = AttributeCreateSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    attr = services.add_attribute(product_id, serializer.validated_data)
+    return Response(AttributeSerializer(attr).data, status=status.HTTP_201_CREATED)
+
+
+@api_view(["POST"])
+@permission_classes([IsAdminRole])
+def add_variation(request, product_id: int):
+    serializer = VariationCreateSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    var = services.add_variation(product_id, serializer.validated_data)
+    return Response(VariationSerializer(var).data, status=status.HTTP_201_CREATED)
+
+
+@api_view(["DELETE"])
+@permission_classes([IsAdminRole])
+def delete_variation(request, product_id: int, variation_id: int):
+    services.delete_variation(product_id, variation_id)
+    return Response({"message": "متغیر حذف شد"})
+
+
+@api_view(["POST"])
+@permission_classes([IsAdminRole])
+@parser_classes([MultiPartParser])
+def upload_product_image(request):
+    file = request.FILES.get("file")
+    if file is None:
+        return Response({"detail": "فایلی ارسال نشد"}, status=400)
+    return Response(save_upload(file, "products"))
+
+
+@api_view(["POST"])
+@permission_classes([IsAdminRole])
+@parser_classes([MultiPartParser])
+def upload_gallery(request):
+    files = request.FILES.getlist("files") or request.FILES.getlist("file")
+    urls = [save_upload(f, "products")["url"] for f in files]
+    return Response({"urls": urls, "count": len(urls)})
+
+
+# ─────────────────────────── دسته‌بندی‌ها ───────────────────────────
+class CategoryCollection(APIView):
+    """GET /categories (عمومی) | POST /categories (ادمین)."""
+
+    def get_permissions(self):
+        return [AllowAny()] if self.request.method == "GET" else [IsAdminRole()]
+
+    def get(self, request):
+        return Response(CategorySerializer(services.list_categories(), many=True).data)
+
+    def post(self, request):
+        serializer = CategoryCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        category = services.create_category(serializer.validated_data)
+        return Response(CategorySerializer(category).data, status=status.HTTP_201_CREATED)
+
+
+class CategoryDetail(APIView):
+    """PUT/DELETE /categories/<id> (ادمین)."""
+
+    permission_classes = [IsAdminRole]
+
+    def put(self, request, category_id: int):
+        serializer = CategoryUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        # فقط فیلدهایی که واقعاً ارسال شده‌اند به‌روزرسانی می‌شوند
+        data = {k: v for k, v in serializer.validated_data.items() if k in request.data}
+        return Response(CategorySerializer(services.update_category(category_id, data)).data)
+
+    def delete(self, request, category_id: int):
+        services.delete_category(category_id)
+        return Response({"message": "دسته‌بندی حذف شد"})

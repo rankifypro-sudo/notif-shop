@@ -1,6 +1,6 @@
 # ─────────────────────────────────────────────
 # اجرای کامل سرویس‌ها با داکر:
-#   docker compose up -d db redis   ← فقط دیتابیس و کش (بک‌اند روی سیستم شما با uvicorn)
+#   docker compose up -d db redis   ← فقط دیتابیس و کش (بک‌اند روی سیستم شما با manage.py)
 #   docker compose up -d            ← همه چیز در کانتینر (db + redis + backend)
 # ─────────────────────────────────────────────
 services:
@@ -41,7 +41,7 @@ services:
     container_name: notif-backend
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql+psycopg://notif:notif@db:5432/notif_shop
+      DATABASE_URL: postgres://notif:notif@db:5432/notif_shop
       REDIS_URL: redis://redis:6379/0
       SECRET_KEY: change-this-secret-key-in-production
       ADMIN_EMAIL: admin@notif-shop.ir

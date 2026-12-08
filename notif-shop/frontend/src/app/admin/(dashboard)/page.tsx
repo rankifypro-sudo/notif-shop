@@ -8,7 +8,7 @@ import {
 import { useEffect, useState } from 'react';
 import { TrendingUp, TrendingDown, Package, ArrowLeft } from 'lucide-react';
 import { salesData, categoryData, recentOrders, topProducts, stats, formatPrice } from '@/dashboard/dashboardData';
-import { api } from '@/lib/api';
+import { api, mapApiOrder, type DemoOrder } from '@/lib/api';
 
 const faNum = (n: number) => new Intl.NumberFormat('fa-IR').format(n);
 
@@ -42,6 +42,12 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 export default function Overview() {
   // کارت‌های آمار از بک‌اند خوانده می‌شوند؛ در صورت خطا داده‌ی پیش‌فرض نمایش می‌یابد
   const [statCards, setStatCards] = useState(stats);
+  const [salesChart, setSalesChart] = useState(salesData);
+  const [catChart, setCatChart] = useState(categoryData);
+  const [ordersRows, setOrdersRows] = useState<DemoOrder[]>(recentOrders as unknown as DemoOrder[]);
+  const [topRows, setTopRows] = useState(topProducts);
+
+  const CATEGORY_COLORS = ['#008B72', '#33af9f', '#FBBF24', '#f97316', '#8b5cf6', '#94a3b8', '#0ea5e9', '#e879f9'];
 
   useEffect(() => {
     api.getDashboardStats()
@@ -52,6 +58,35 @@ export default function Overview() {
         { label: 'مشتریان جدید', value: faNum(s.new_customers), unit: 'نفر', change: 11.5, icon: '👤', color: 'orange' },
       ]))
       .catch((err) => console.warn('اتصال به API برقرار نشد؛ نمایش آمار محلی.', err));
+
+    api.getSalesChart()
+      .then(data => setSalesChart(data.map(d => ({ month: d.month, sales: d.sales, orders: d.orders, visitors: 0 }))))
+      .catch(() => {});
+
+    api.getCategorySales()
+      .then(data => {
+        const filtered = data.filter(d => d.value > 0);
+        if (filtered.length) {
+          setCatChart(filtered.map((d, i) => ({ name: d.name, value: d.value, color: CATEGORY_COLORS[i % CATEGORY_COLORS.length], amount: d.amount })));
+        }
+      })
+      .catch(() => {});
+
+    api.getOrders('?limit=5')
+      .then(data => setOrdersRows(data.map(mapApiOrder)))
+      .catch(() => {});
+
+    api.getTopProducts()
+      .then(data => {
+        if (data.length) {
+          setTopRows(data.map(d => ({
+            name: d.name, sales: d.sales, revenue: d.revenue, trend: 0,
+            img: d.image ?? '/images/hero-mobile.jpg',
+          })));
+        }
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
@@ -88,11 +123,11 @@ export default function Overview() {
               <p className="text-xs text-gray-400 mt-0.5">۱۲ ماه گذشته</p>
             </div>
             <span className="text-xs bg-teal-50 text-teal-700 font-bold px-3 py-1.5 rounded-xl border border-teal-100">
-              سال ۱۴۰۴
+              ۱۲ ماه گذشته
             </span>
           </div>
           <ResponsiveContainer width="100%" height={260}>
-            <AreaChart data={salesData}>
+            <AreaChart data={salesChart}>
               <defs>
                 <linearGradient id="salesGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#008B72" stopOpacity={0.3} />
@@ -120,8 +155,8 @@ export default function Overview() {
           </div>
           <ResponsiveContainer width="100%" height={180}>
             <PieChart>
-              <Pie data={categoryData} cx="50%" cy="50%" innerRadius={50} outerRadius={80} paddingAngle={3} dataKey="value">
-                {categoryData.map((entry, index) => (
+              <Pie data={catChart} cx="50%" cy="50%" innerRadius={50} outerRadius={80} paddingAngle={3} dataKey="value">
+                {catChart.map((entry, index) => (
                   <Cell key={index} fill={entry.color} />
                 ))}
               </Pie>
@@ -129,7 +164,7 @@ export default function Overview() {
             </PieChart>
           </ResponsiveContainer>
           <div className="space-y-2 mt-2">
-            {categoryData.map((cat, i) => (
+            {catChart.map((cat, i) => (
               <div key={i} className="flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: cat.color }} />
@@ -166,7 +201,7 @@ export default function Overview() {
                 </tr>
               </thead>
               <tbody>
-                {recentOrders.map((order) => (
+                {ordersRows.map((order) => (
                   <tr key={order.id} className="border-t border-gray-50 hover:bg-gray-50/50 transition-colors">
                     <td className="px-5 py-3">
                       <p className="text-sm font-bold text-gray-700" dir="ltr">{order.id}</p>
@@ -202,7 +237,7 @@ export default function Overview() {
             <Package size={18} className="text-gray-300" />
           </div>
           <div className="p-3 space-y-2">
-            {topProducts.map((p, i) => (
+            {topRows.map((p, i) => (
               <div key={i} className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-gray-50 transition-colors group">
                 <span className="text-sm font-black text-gray-300 w-5 shrink-0">{i + 1}</span>
                 <img src={p.img} alt={p.name} className="w-10 h-10 rounded-xl object-cover shrink-0" />

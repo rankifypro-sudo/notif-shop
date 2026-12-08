@@ -10,68 +10,62 @@ import {
   X,
   Bell,
   Flame,
-  Truck,
-  Gamepad2,
-  Watch,
   ChevronLeft,
 } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-
-const mobilePromos = [
-  {
-    id: 1,
-    text: 'تا ۵۰٪ تخفیف لوازم جانبی',
-    badge: 'ویژه',
-    icon: Flame,
-    iconClass: 'text-orange-400',
-    badgeClass: 'bg-yellow-400/15 text-yellow-700 border-yellow-300/30',
-    glow: 'bg-orange-400/15',
-  },
-  {
-    id: 2,
-    text: 'ارسال رایگان بالای ۲ میلیون',
-    badge: 'رایگان',
-    icon: Truck,
-    iconClass: 'text-cyan-400',
-    badgeClass: 'bg-cyan-400/15 text-cyan-700 border-cyan-300/30',
-    glow: 'bg-cyan-400/15',
-  },
-  {
-    id: 3,
-    text: 'هفته گیمینگ با تخفیف ویژه',
-    badge: 'گیمینگ',
-    icon: Gamepad2,
-    iconClass: 'text-purple-400',
-    badgeClass: 'bg-purple-400/15 text-purple-700 border-purple-300/30',
-    glow: 'bg-purple-400/15',
-  },
-  {
-    id: 4,
-    text: 'آفر ساعت‌های هوشمند',
-    badge: 'اسمارت',
-    icon: Watch,
-    iconClass: 'text-emerald-400',
-    badgeClass: 'bg-emerald-400/15 text-emerald-700 border-emerald-300/30',
-    glow: 'bg-emerald-400/15',
-  },
-];
+import { usePathname, useRouter } from 'next/navigation';
+import { cartCount, subscribeCart } from '@/lib/cart';
+import { api } from '@/lib/api';
 
 export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobilePromoIndex, setMobilePromoIndex] = useState(0);
+  const [mobilePromos, setMobilePromos] = useState<Array<{ id: number; text: string; badge: string }>>([]);
+  const [query, setQuery] = useState('');
+  const [items, setItems] = useState<number>(0);
   const pathname = usePathname() ?? '/';
+  const router = useRouter();
+
+  // تعداد اقلام سبد — زنده و همگام بین تب‌ها
+  useEffect(() => {
+    const update = () => setItems(cartCount());
+    update();
+    return subscribeCart(update);
+  }, []);
+
+  const submitSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = query.trim();
+    router.push(q ? `/products?search=${encodeURIComponent(q)}` : '/products');
+    setMenuOpen(false);
+  };
 
   useEffect(() => {
+    let cancelled = false;
+    api.getActivePromos()
+      .then((rows) => {
+        if (cancelled) return;
+        setMobilePromos(rows.filter((p) => p.is_active).map((p) => ({
+          id: p.id,
+          text: p.title,
+          badge: p.tag ?? 'ویژه',
+        })));
+      })
+      .catch(() => { if (!cancelled) setMobilePromos([]); });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (mobilePromos.length <= 1) return;
     const interval = setInterval(() => {
       setMobilePromoIndex((current) => (current + 1) % mobilePromos.length);
     }, 3500);
     return () => clearInterval(interval);
-  }, []);
+  }, [mobilePromos.length]);
 
   const navLinks = [
     { label: 'صفحه اصلی', to: '/' },
-    { label: 'فروشگاه', to: '/' },
+    { label: 'فروشگاه', to: '/products' },
     { label: 'وبلاگ', to: '/blog' },
     { label: 'درباره ما', to: '/about' },
     { label: 'تماس با ما', to: '/contact' },
@@ -91,14 +85,19 @@ export default function Header() {
 
           {/* Search Bar - Desktop */}
           <div className="hidden md:flex flex-1 max-w-xl">
-            <div className="relative w-full">
+            <form onSubmit={submitSearch} className="relative w-full" role="search">
               <input
                 type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
                 placeholder="جستجوی موبایل، هندزفری، قاب و لوازم جانبی ..."
+                aria-label="جستجوی محصولات"
                 className="w-full bg-gray-100 rounded-xl py-2.5 px-4 pr-11 text-sm border-2 border-transparent focus:border-teal-400 focus:bg-white focus:outline-none transition-all"
               />
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-            </div>
+              <button type="submit" aria-label="جستجو" className="absolute right-0 top-0 h-full px-3 flex items-center">
+                <Search className="text-gray-400 hover:text-teal-600 transition-colors" size={18} />
+              </button>
+            </form>
           </div>
 
           {/* Desktop Nav */}
@@ -120,18 +119,20 @@ export default function Header() {
 
           {/* Icons */}
           <div className="flex items-center gap-3">
-            <button className="hidden md:flex relative p-2 hover:bg-gray-100 rounded-xl transition-colors">
+            <Link href="/account" aria-label="حساب کاربری" className="relative p-2 hover:bg-gray-100 rounded-xl transition-colors">
               <User size={22} className="text-gray-600" />
-            </button>
-            <button className="hidden md:flex relative p-2 hover:bg-gray-100 rounded-xl transition-colors">
+            </Link>
+            <Link href="/favorites" aria-label="علاقه‌مندی‌ها" className="hidden md:flex relative p-2 hover:bg-gray-100 rounded-xl transition-colors">
               <Heart size={22} className="text-gray-600" />
-            </button>
-            <button className="relative p-2 hover:bg-gray-100 rounded-xl transition-colors">
+            </Link>
+            <Link href="/cart" aria-label="سبد خرید" className="relative p-2 hover:bg-gray-100 rounded-xl transition-colors">
               <ShoppingCart size={22} className="text-gray-600" />
-              <span className="absolute -top-0.5 -left-0.5 w-5 h-5 bg-red-500 text-white text-[10px] rounded-full flex items-center justify-center font-bold">
-                ۰
-              </span>
-            </button>
+              {items > 0 && (
+                <span className="absolute -top-0.5 -left-0.5 min-w-5 h-5 px-1 bg-red-500 text-white text-[10px] rounded-full flex items-center justify-center font-bold">
+                  {items.toLocaleString('fa-IR')}
+                </span>
+              )}
+            </Link>
             <button
               className="lg:hidden p-2 hover:bg-gray-100 rounded-xl transition-colors"
               onClick={() => setMenuOpen(!menuOpen)}
@@ -142,6 +143,7 @@ export default function Header() {
         </div>
 
         {/* Mobile Thin Promo — below brand, before search */}
+        {mobilePromos.length > 0 && (
         <div className="md:hidden mt-3 mb-3">
           <div className="relative h-10 rounded-2xl overflow-hidden border border-teal-100 bg-gradient-to-r from-white via-teal-50/70 to-white shadow-[0_8px_20px_rgba(0,139,114,0.08)]">
             <div className="absolute inset-0 pointer-events-none">
@@ -151,11 +153,11 @@ export default function Header() {
 
             {mobilePromos.map((promo, index) => {
               const isActive = index === mobilePromoIndex;
-              const Icon = promo.icon;
 
               return (
-                <div
+                <Link
                   key={promo.id}
+                  href="/products"
                   className={`absolute inset-0 flex items-center px-3 transition-all duration-700 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
                     isActive
                       ? 'opacity-100 translate-y-0 scale-100'
@@ -164,15 +166,14 @@ export default function Header() {
                 >
                   <div className="flex items-center justify-between gap-2 w-full">
                     <div className="flex items-center gap-2 min-w-0">
-                      <div className={`relative w-6 h-6 rounded-xl bg-white shadow-sm border border-white/60 flex items-center justify-center shrink-0`}>
-                        <div className={`absolute inset-0 rounded-xl blur-md ${promo.glow}`} />
-                        <Icon size={13} className={`relative ${promo.iconClass}`} />
+                      <div className="relative w-6 h-6 rounded-xl bg-white shadow-sm border border-white/60 flex items-center justify-center shrink-0">
+                        <Flame size={13} className="relative text-orange-400" />
                       </div>
                       <p className="text-[11px] font-bold text-gray-700 truncate">{promo.text}</p>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className={`text-[9px] font-black px-2 py-1 rounded-full border ${promo.badgeClass}`}>
+                      <span className="text-[9px] font-black px-2 py-1 rounded-full border bg-yellow-400/15 text-yellow-700 border-yellow-300/30">
                         {promo.badge}
                       </span>
                       <div className="w-5 h-5 rounded-full bg-teal-500/10 flex items-center justify-center text-teal-600">
@@ -180,7 +181,7 @@ export default function Header() {
                       </div>
                     </div>
                   </div>
-                </div>
+                </Link>
               );
             })}
 
@@ -192,17 +193,23 @@ export default function Header() {
             </div>
           </div>
         </div>
+        )}
 
         {/* Mobile Search */}
         <div className="md:hidden">
-          <div className="relative w-full">
+          <form onSubmit={submitSearch} className="relative w-full" role="search">
             <input
               type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
               placeholder="جستجو در نوتیف ..."
+              aria-label="جستجوی محصولات"
               className="w-full bg-gray-100 rounded-xl py-2.5 px-4 pr-11 text-sm border-2 border-transparent focus:border-teal-400 focus:bg-white focus:outline-none transition-all"
             />
-            <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-          </div>
+            <button type="submit" aria-label="جستجو" className="absolute right-0 top-0 h-full px-3 flex items-center">
+              <Search className="text-gray-400" size={18} />
+            </button>
+          </form>
         </div>
       </div>
 

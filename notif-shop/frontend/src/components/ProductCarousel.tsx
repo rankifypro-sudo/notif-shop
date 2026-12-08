@@ -1,5 +1,6 @@
 "use client";
 
+import Link from 'next/link';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Navigation, EffectCoverflow, Mousewheel, Keyboard } from 'swiper/modules';
 import 'swiper/css';
@@ -35,13 +36,13 @@ export default function ProductCarousel({
             <h2 className="text-lg sm:text-xl font-black text-gray-800">{title}</h2>
             {accentColor === 'yellow' && <Sparkles size={16} className="text-yellow-400" />}
           </div>
-          <a
-            href="#"
+          <Link
+            href="/products"
             className="flex items-center gap-1 text-sm text-teal-600 hover:text-yellow-500 font-semibold transition-colors"
           >
             مشاهده همه
             <ArrowLeft size={16} />
-          </a>
+          </Link>
         </div>
 
         {/* 3D Coverflow Swiper — smoother + sharper */}

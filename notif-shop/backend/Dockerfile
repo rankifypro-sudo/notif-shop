@@ -1,4 +1,4 @@
-# ─── ایمیج سرویس بک‌اند نوتیف ───
+# ─── ایمیج سرویس بک‌اند نوتیف (Django + DRF) ───
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -15,5 +15,6 @@ COPY . .
 
 EXPOSE 8000
 
-# اجرا با uvicorn — دیتابیس و ردیس از طریق متغیرهای محیطی تزریق می‌شوند
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# مهاجرت + seed ادمین/دسته‌های پایه، سپس اجرا با gunicorn
+# (دیتابیس و ردیس از طریق متغیرهای محیطی تزریق می‌شوند)
+CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py seed_demo --skip-demo && gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2"]

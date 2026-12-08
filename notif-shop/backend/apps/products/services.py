@@ -1,0 +1,156 @@
+"""منطق کسب‌وکار محصولات — فیلترینگ، صفحه‌بندی، محاسبهٔ سئو، متغیرها."""
+import math
+
+from django.db.models import Avg, Count, Q
+
+from apps.common.exceptions import BusinessRuleError
+from apps.products.models import Category, Product, ProductAttribute, ProductVariation
+from apps.seo.services import calculate_seo_score
+
+# ─────────────────────────── دسته‌بندی‌ها ───────────────────────────
+def list_categories():
+    return Category.objects.order_by("id")
+
+
+def create_category(validated: dict) -> Category:
+    if Category.objects.filter(Q(slug=validated["slug"]) | Q(name=validated["name"])).exists():
+        raise BusinessRuleError("دسته‌بندی با این نام/اسلاگ قبلاً ثبت شده است", 400)
+    return Category.objects.create(**validated)
+
+
+def update_category(category_id: int, validated: dict) -> Category:
+    category = Category.objects.filter(pk=category_id).first()
+    if not category:
+        raise BusinessRuleError("دسته‌بندی یافت نشد", 404)
+    for key, value in validated.items():
+        setattr(category, key, value)
+    category.save()
+    return category
+
+
+def delete_category(category_id: int) -> None:
+    category = Category.objects.filter(pk=category_id).first()
+    if not category:
+        raise BusinessRuleError("دسته‌بندی یافت نشد", 404)
+    if category.products.exists():
+        raise BusinessRuleError("این دسته‌بندی دارای محصول است؛ ابتدا محصولات را منتقل کنید", 400)
+    category.delete()
+
+
+# ─────────────────────────── محصولات ───────────────────────────
+_SORT = {
+    "cheapest": "price",
+    "expensive": "-price",
+    "popular": "-reviews_count",
+    "newest": "-created_at",
+}
+
+
+def list_products(*, page: int, limit: int, category: str | None, search: str | None,
+                  featured, brand: str | None, min_price, max_price, sort: str | None):
+    qs = Product.objects.filter(is_active=True).select_related("category").prefetch_related("attributes", "variations")
+
+    if category:
+        qs = qs.filter(category__slug=category)
+    if search:
+        qs = qs.filter(name__icontains=search)
+    if featured is not None:
+        qs = qs.filter(is_featured=featured)
+    if brand:
+        qs = qs.filter(brand=brand)
+    if min_price is not None:
+        qs = qs.filter(price__gte=min_price)
+    if max_price is not None:
+        qs = qs.filter(price__lte=max_price)
+
+    qs = qs.order_by(_SORT.get(sort or "newest", "-created_at"))
+
+    total = qs.count()
+    start = (page - 1) * limit
+    items = list(qs[start:start + limit])
+    pages = math.ceil(total / limit) if total else 1
+    return items, total, pages
+
+
+def get_product(identifier: str) -> Product:
+    qs = Product.objects.select_related("category").prefetch_related("attributes", "variations")
+    product = qs.filter(pk=int(identifier)).first() if str(identifier).isdigit() else qs.filter(slug=identifier).first()
+    if not product:
+        raise BusinessRuleError("محصول یافت نشد", 404)
+    return product
+
+
+def _apply_seo(product: Product, payload: dict) -> None:
+    """امتیاز سئو را از روی محتوای نهایی محصول محاسبه و در خودش ذخیره می‌کند."""
+    # برند محصول نقش «schema_brand» را بازی می‌کند (امتیاز Schema.org)
+    schema_brand = (payload.get("brand") if payload else None) or getattr(product, "brand", "") or ""
+    result = calculate_seo_score({**payload,
+                                  "schema_brand": schema_brand,
+                                  "full_description": product.full_description or "",
+                                  "image": product.image or "", "gallery": product.gallery or [],
+                                  "tags": product.tags or []})
+    product.seo_score = result["seo_score"]
+    product.readability_score = result["readability_score"]
+
+
+def create_product(validated: dict) -> Product:
+    data = dict(validated)
+    attributes = data.pop("attributes", [])
+    variations = data.pop("variations", [])
+
+    if Product.objects.filter(slug=data["slug"]).exists():
+        raise BusinessRuleError("این اسلاگ قبلاً استفاده شده است", 400)
+
+    product = Product(**data)
+    _apply_seo(product, data)
+    product.save()
+
+    for attr in attributes:
+        ProductAttribute.objects.create(product=product, **attr)
+    if variations:
+        product.has_variations = True
+        for var in variations:
+            ProductVariation.objects.create(product=product, **var)
+        product.save(update_fields=["has_variations", "updated_at"])
+
+    return product
+
+
+def update_product(product_id: int, validated: dict) -> Product:
+    product = get_product(str(product_id))
+    for key, value in validated.items():
+        setattr(product, key, value)
+
+    # رشته‌های سادهٔ محصول برای محاسبهٔ سئو (FKها لازم نیستند)
+    payload = {name: getattr(product, name) for name in
+               ("name", "slug", "description", "full_description", "price", "image",
+                "gallery", "tags", "meta_title", "meta_description", "focus_keyword",
+                "og_title", "og_description", "canonical_url", "brand", "schema_type")}
+    _apply_seo(product, payload)
+    product.save()
+    return product
+
+
+def delete_product(product_id: int) -> None:
+    product = get_product(str(product_id))
+    product.delete()
+
+
+# ─────────────────────────── صفات/تغییرات محصول ───────────────────────────
+def add_attribute(product_id: int, validated: dict) -> ProductAttribute:
+    product = get_product(str(product_id))
+    return ProductAttribute.objects.create(product=product, **validated)
+
+
+def add_variation(product_id: int, validated: dict) -> ProductVariation:
+    product = get_product(str(product_id))
+    product.has_variations = True
+    product.save(update_fields=["has_variations", "updated_at"])
+    return ProductVariation.objects.create(product=product, **validated)
+
+
+def delete_variation(product_id: int, variation_id: int) -> None:
+    variation = ProductVariation.objects.filter(pk=variation_id, product_id=product_id).first()
+    if not variation:
+        raise BusinessRuleError("متغیر یافت نشد", 404)
+    variation.delete()

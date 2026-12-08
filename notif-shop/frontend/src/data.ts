@@ -1,7 +1,10 @@
 export interface Product {
   id: number;
+  slug?: string;
   name: string;
   category: string;
+  categorySlug?: string;
+  brand?: string;
   price: number;
   originalPrice?: number;
   rating: number;
@@ -247,6 +250,7 @@ export const heroSlides = [
 
 export interface BlogPost {
   id: number;
+  slug?: string;
   title: string;
   excerpt: string;
   image: string;
