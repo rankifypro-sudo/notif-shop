@@ -55,6 +55,7 @@ export default function ProductCarousel({
           loop={true}
           preventClicks={true}
           preventClicksPropagation={true}
+          touchStartPreventDefault={false}
           speed={820}
           mousewheel={{ forceToAxis: true, sensitivity: 0.8 }}
           keyboard={{ enabled: true }}
