@@ -1,22 +1,57 @@
 "use client";
 
-import { Phone, MapPin, Clock, Send, MessageCircle } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Phone, MapPin, Clock, Send, MessageCircle, Navigation } from 'lucide-react';
 import Breadcrumb from '@/components/Breadcrumb';
+import { api, type SiteSettingsPublic } from '@/lib/api';
+
+const DEFAULTS = {
+  phone: '0902748429',
+  address: 'رشت، حمیدیان، خیابان جمهوری، نبش کوچه ایثار، پلاک ۲۳، طبقه همکف',
+  hours: 'شنبه تا چهارشنبه: ۹:۰۰ — ۲۱:۰۰\nپنجشنبه: ۹:۰۰ — ۱۸:۰۰\nجمعه: تعطیل',
+};
 
 export default function ContactPage() {
+  const [settings, setSettings] = useState<SiteSettingsPublic | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.getPublicSettings()
+      .then((s) => { if (!cancelled) setSettings(s); })
+      .catch(() => { /* مقادیر پیش‌فرض باقی می‌ماند */ });
+    return () => { cancelled = true; };
+  }, []);
+
+  const phone = settings?.contact_phone?.trim() || DEFAULTS.phone;
+  const email = settings?.contact_email?.trim() || '';
+  const address = settings?.contact_address?.trim() || DEFAULTS.address;
+  const hours = settings?.contact_hours?.trim() || DEFAULTS.hours;
+  const contactImage = settings?.contact_image?.trim() || '';
+  const mapLink = settings?.contact_map_link?.trim()
+    || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+  const mapEmbed = `https://www.google.com/maps?q=${encodeURIComponent(address)}&z=16&output=embed`;
+
   return (
     <>
       <Breadcrumb items={[{ label: 'تماس با ما' }]} />
     <div className="max-w-7xl mx-auto px-4 py-8">
       {/* Hero */}
-      <div className="relative bg-gradient-to-br from-teal-700 via-teal-600 to-teal-800 rounded-3xl p-8 sm:p-12 mb-8 overflow-hidden">
-        <div className="absolute inset-0 opacity-10">
-          <div className="absolute -top-20 -left-20 w-60 h-60 bg-white rounded-full blur-3xl" />
-          <div className="absolute -bottom-20 -right-20 w-80 h-80 bg-teal-300 rounded-full blur-3xl" />
-        </div>
+      <div className="relative rounded-3xl p-8 sm:p-12 mb-8 overflow-hidden bg-gradient-to-br from-teal-700 via-teal-600 to-teal-800">
+        {contactImage && (
+          <>
+            <img src={contactImage} alt="فروشگاه نوتیف" className="absolute inset-0 w-full h-full object-cover" />
+            <div className="absolute inset-0 bg-gradient-to-l from-teal-900/85 via-teal-800/60 to-teal-900/30" />
+          </>
+        )}
+        {!contactImage && (
+          <div className="absolute inset-0 opacity-10">
+            <div className="absolute -top-20 -left-20 w-60 h-60 bg-white rounded-full blur-3xl" />
+            <div className="absolute -bottom-20 -right-20 w-80 h-80 bg-teal-300 rounded-full blur-3xl" />
+          </div>
+        )}
         <div className="relative z-10 text-center">
-          <h1 className="text-3xl sm:text-4xl font-black text-white mb-3">تماس با ما</h1>
-          <p className="text-teal-100 text-sm sm:text-base max-w-lg mx-auto leading-7">
+          <h1 className="text-3xl sm:text-4xl font-black text-white mb-3 drop-shadow">تماس با ما</h1>
+          <p className="text-teal-50/95 text-sm sm:text-base max-w-lg mx-auto leading-7 drop-shadow">
             تیم نوتیف همیشه آماده پاسخگویی به سؤالات شماست. از هر طریقی که راحت‌ترید با ما در ارتباط باشید.
           </p>
         </div>
@@ -30,7 +65,8 @@ export default function ContactPage() {
               <Phone size={22} className="text-teal-600" />
             </div>
             <h3 className="font-bold text-gray-800 mb-2">تلفن تماس</h3>
-            <p className="text-teal-600 font-bold text-lg" dir="ltr">0902748429</p>
+            <p className="text-teal-600 font-bold text-lg" dir="ltr">{phone}</p>
+            {email && <p className="text-gray-500 text-xs mt-2" dir="ltr">{email}</p>}
             <p className="text-gray-400 text-xs mt-1">شنبه تا پنجشنبه ۹ صبح تا ۹ شب</p>
           </div>
 
@@ -39,9 +75,15 @@ export default function ContactPage() {
               <MapPin size={22} className="text-teal-600" />
             </div>
             <h3 className="font-bold text-gray-800 mb-2">آدرس فروشگاه</h3>
-            <p className="text-gray-600 text-sm leading-7">
-              رشت، حمیدیان، خیابان جمهوری، نبش کوچه ایثار، پلاک ۲۳، طبقه همکف
-            </p>
+            <p className="text-gray-600 text-sm leading-7">{address}</p>
+            <a
+              href={mapLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-100 rounded-lg px-3 py-2 transition-colors"
+            >
+              <Navigation size={13} /> مسیریابی با گوگل‌مپ
+            </a>
           </div>
 
           <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
@@ -49,11 +91,7 @@ export default function ContactPage() {
               <Clock size={22} className="text-teal-600" />
             </div>
             <h3 className="font-bold text-gray-800 mb-2">ساعت کاری</h3>
-            <div className="text-gray-600 text-sm space-y-1.5">
-              <p>شنبه تا چهارشنبه: ۹:۰۰ — ۲۱:۰۰</p>
-              <p>پنجشنبه: ۹:۰۰ — ۱۸:۰۰</p>
-              <p className="text-red-400">جمعه: تعطیل</p>
-            </div>
+            <div className="text-gray-600 text-sm space-y-1.5 whitespace-pre-line">{hours}</div>
           </div>
 
           {/* Social */}
@@ -118,14 +156,42 @@ export default function ContactPage() {
         </div>
       </div>
 
-      {/* Map placeholder */}
+      {/* Map — کلیک روی نقشه → گوگل‌مپ */}
       <div className="mt-8 bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100">
-        <div className="bg-gradient-to-br from-teal-50 to-teal-100 h-64 sm:h-80 flex items-center justify-center">
-          <div className="text-center">
-            <MapPin size={48} className="text-teal-500 mx-auto mb-3" />
-            <h3 className="font-bold text-gray-800 text-lg">موقعیت فروشگاه نوتیف</h3>
-            <p className="text-gray-500 text-sm mt-1">رشت، حمیدیان، خیابان جمهوری، نبش کوچه ایثار، پلاک ۲۳</p>
+        <div className="relative h-64 sm:h-80">
+          <iframe
+            title="نقشه فروشگاه نوتیف"
+            src={mapEmbed}
+            className="absolute inset-0 w-full h-full border-0"
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+          />
+          {/* لایهٔ کلیک‌پذیر روی نقشه */}
+          <a
+            href={mapLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="باز کردن آدرس در گوگل‌مپ"
+            className="absolute inset-0 group cursor-pointer"
+          >
+            <span className="absolute bottom-4 right-4 inline-flex items-center gap-2 bg-white/95 group-hover:bg-white text-teal-800 text-xs font-black rounded-xl px-4 py-2.5 shadow-lg transition-all group-hover:scale-105">
+              <Navigation size={14} /> باز کردن در گوگل‌مپ
+            </span>
+          </a>
+        </div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4">
+          <div className="flex items-center gap-2">
+            <MapPin size={18} className="text-teal-600 shrink-0" />
+            <p className="text-gray-600 text-sm">{address}</p>
           </div>
+          <a
+            href={mapLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="shrink-0 inline-flex items-center gap-1.5 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-xl px-4 py-2.5 transition-colors"
+          >
+            <Navigation size={13} /> مسیریابی
+          </a>
         </div>
       </div>
     </div>

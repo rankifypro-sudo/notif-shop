@@ -47,8 +47,13 @@ _SORT = {
 
 
 def list_products(*, page: int, limit: int, category: str | None, search: str | None,
-                  featured, brand: str | None, min_price, max_price, sort: str | None):
+                  featured, brand: str | None, min_price, max_price, sort: str | None,
+                  only_discounted: bool = False, include_drafts: bool = False):
     qs = Product.objects.filter(is_active=True).select_related("category").prefetch_related("attributes", "variations")
+    if not include_drafts:
+        qs = qs.filter(status=Product.STATUS_PUBLISHED)
+    else:
+        qs = qs.filter(status__in=[Product.STATUS_PUBLISHED, Product.STATUS_DRAFT])
 
     if category:
         qs = qs.filter(category__slug=category)
@@ -62,6 +67,12 @@ def list_products(*, page: int, limit: int, category: str | None, search: str | 
         qs = qs.filter(price__gte=min_price)
     if max_price is not None:
         qs = qs.filter(price__lte=max_price)
+    if only_discounted:
+        from apps.common import site_settings
+        if site_settings.get_active_global_discount() > 0:
+            pass  # با تخفیف کلی، همهٔ محصولات تخفیف‌دار محسوب می‌شوند
+        else:
+            qs = qs.filter(discount__gt=0)
 
     qs = qs.order_by(_SORT.get(sort or "newest", "-created_at"))
 
@@ -72,10 +83,12 @@ def list_products(*, page: int, limit: int, category: str | None, search: str | 
     return items, total, pages
 
 
-def get_product(identifier: str) -> Product:
+def get_product(identifier: str, include_drafts: bool = False) -> Product:
     qs = Product.objects.select_related("category").prefetch_related("attributes", "variations")
     product = qs.filter(pk=int(identifier)).first() if str(identifier).isdigit() else qs.filter(slug=identifier).first()
     if not product:
+        raise BusinessRuleError("محصول یافت نشد", 404)
+    if not include_drafts and getattr(product, "status", "published") != Product.STATUS_PUBLISHED:
         raise BusinessRuleError("محصول یافت نشد", 404)
     return product
 
@@ -117,7 +130,7 @@ def create_product(validated: dict) -> Product:
 
 
 def update_product(product_id: int, validated: dict) -> Product:
-    product = get_product(str(product_id))
+    product = get_product(str(product_id), include_drafts=True)
     for key, value in validated.items():
         setattr(product, key, value)
 
@@ -132,18 +145,18 @@ def update_product(product_id: int, validated: dict) -> Product:
 
 
 def delete_product(product_id: int) -> None:
-    product = get_product(str(product_id))
+    product = get_product(str(product_id), include_drafts=True)
     product.delete()
 
 
 # ─────────────────────────── صفات/تغییرات محصول ───────────────────────────
 def add_attribute(product_id: int, validated: dict) -> ProductAttribute:
-    product = get_product(str(product_id))
+    product = get_product(str(product_id), include_drafts=True)
     return ProductAttribute.objects.create(product=product, **validated)
 
 
 def add_variation(product_id: int, validated: dict) -> ProductVariation:
-    product = get_product(str(product_id))
+    product = get_product(str(product_id), include_drafts=True)
     product.has_variations = True
     product.save(update_fields=["has_variations", "updated_at"])
     return ProductVariation.objects.create(product=product, **validated)

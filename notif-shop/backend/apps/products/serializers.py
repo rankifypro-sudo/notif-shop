@@ -66,7 +66,7 @@ class ProductCreateSerializer(serializers.ModelSerializer):
             "price", "original_price", "discount", "cost_price",
             "stock", "low_stock_threshold", "track_inventory", "weight",
             "image", "gallery", "video_url",
-            "badge", "is_active", "is_featured", "is_new", "has_variations",
+            "badge", "is_active", "is_featured", "is_new", "has_variations", "status",
             "category_id", "brand", "tags",
             "meta_title", "meta_description", "meta_keywords", "focus_keyword",
             "og_title", "og_description", "og_image",
@@ -86,8 +86,8 @@ _PRODUCT_UPDATABLE = [
     "name", "slug", "description", "full_description", "sku", "barcode",
     "price", "original_price", "discount", "cost_price",
     "stock", "low_stock_threshold", "weight",
-    "image", "gallery", "video_url",
-    "badge", "is_active", "is_featured", "is_new",
+    "image", "gallery", "video_url", "specs",
+    "badge", "is_active", "is_featured", "is_new", "status",
     "brand", "tags",
     "meta_title", "meta_description", "meta_keywords", "focus_keyword",
     "og_title", "og_description", "og_image",
@@ -116,9 +116,25 @@ class ProductResponseSerializer(serializers.ModelSerializer):
     class Meta:
         model = Product
         fields = [
-            "id", "name", "slug", "description", "price", "original_price", "discount",
-            "stock", "badge", "is_active", "is_featured", "is_new",
+            "id", "name", "slug", "description", "full_description", "price", "original_price", "discount",
+            "stock", "badge", "is_active", "is_featured", "is_new", "status",
             "rating", "reviews_count", "brand", "image", "gallery",
-            "seo_score", "readability_score",
+            "seo_score", "readability_score", "specs",
             "category", "attributes", "variations",
         ]
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # فقط پاسخ‌های عمومی (که کانتکست global_discount را دریافت می‌کنند) قیمت را
+        # با تخفیف برمی‌گردانند؛ ادمین (بدون این کانتکست) مقادیر خام را می‌بیند.
+        if "global_discount" not in self.context:
+            return data
+        global_pct = int(self.context.get("global_discount") or 0)
+        own = int(instance.discount or 0)
+        eff = max(own, global_pct)
+        if eff > 0:
+            base = int(instance.price)
+            data["original_price"] = max(int(instance.original_price or 0), base)
+            data["price"] = round(base * (1 - eff / 100))
+            data["discount"] = eff
+        return data

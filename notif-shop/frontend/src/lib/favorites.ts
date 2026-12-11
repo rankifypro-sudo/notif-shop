@@ -54,7 +54,7 @@ export async function toggleFavorite(productId: number): Promise<'added' | 'remo
     window.dispatchEvent(new Event(FAV_EVENT));
     return 'added';
   } catch (err) {
-    if (err instanceof ApiError && err.status === 401) return 'unauthorized';
+    if (err instanceof ApiError && (err.status === 401 || err.status === 403)) return 'unauthorized';
     return 'error';
   }
 }

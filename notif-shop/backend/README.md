@@ -121,9 +121,17 @@ python manage.py runserver 0.0.0.0:8000
 
 تاریخچهٔ پیام‌ها در `chat_sessions`/`chat_messages` (اپ CRM) نگه‌داری می‌شود؛ offset پاسخ‌های بله در `chat_state` ذخیره می‌شود.
 
+### مشخصات فنی محصول (specs)
+- فیلد جدید `Product.specs` (JSON): `[{"name": "حافظه داخلی", "value": "۲۵۶ گیگابایت"}]` — در `GET /products/<slug>` و `POST/PUT /products` پذیرفته می‌شود.
+- خروجی محصول همچنین `full_description` را برمی‌گرداند (صفحهٔ محصول از آن برای حالت «مشاهده بیشتر» استفاده می‌کند).
+- `seed_demo` نمونه‌ها را برای ۶ محصول دمو (سامسونگ/شیائومی/انکر/…) می‌سازد؛ روی دیتابیس‌های قدیمی، فقط specs/برند/`full_description` خالی را تکمیل می‌کند.
+
+### علاقه‌مندی‌های هر مشتری
+- ایزولهٔ کامل per-user: `GET/POST /users/favorites` و `DELETE /users/favorites/{product_id}` — هر مشتری فقط علاقه‌مندی‌های خودش را می‌بیند (تست‌های ایزولهٔ دوکاربره در `apps/users/tests/test_users.py`). ورودی `POST` با `product_id` عددی اعتبارسنجی می‌شود (عدد نامعتبر → ۴۲۲).
+
 ## 🧪 تست‌ها
 ```bash
-pytest                 # ۵۱ تست؛ دیتابیس تست ایزولهٔ pytest-django (بدون نیاز به Docker)
+pytest                 # ۵۴ تست؛ دیتابیس تست ایزولهٔ pytest-django (بدون نیاز به Docker)
 ```
 
 ## 🔌 اتصال فرانت
@@ -160,3 +168,17 @@ pytest                 # ۵۱ تست؛ دیتابیس تست ایزولهٔ pyte
 - **خطای نبود توکن 403 است** (مثل قبل) — DRF در نبود کاربر ناشناس `NotAuthenticated` (401) نمی‌دهد چون `UNAUTHENTICATED_USER=None` تنظیم شده و مجوزها `False` برمی‌گردانند؛ به‌هرحال فرانت به این کد وابسته نیست.
 - جایگاه (`placement`) بنرها: `hero|sidebar|sidebar_left|sidebar_right|promo` — نسخهٔ قبلی `sidebar_left/sidebar_right` را رد می‌کرد (با گزینه‌های ادمین فرانت ناسازگار بود).
 - کش بنرها: به‌جای wildcard با کلیدهای صریح به‌ازای هر جایگاه باطل می‌شود (cache pattern جنگو wildcard ندارد).
+
+## تنظیمات سایت (SiteSetting) — جدید
+
+تنظیمات قابل‌ویرایش از پنل مدیریت (آدرس/عکس/ساعت کاری تماس با ما، بنر درباره ما، پیکربندی sms.ir و روش‌های پرداخت) در جدول `site_settings` ذخیره می‌شوند.
+
+| مسیر | دسترسی | توضیح |
+|---|---|---|
+| `GET /api/v1/settings/public` | عمومی | فقط کلیدهای غیرحساس (contact_*، about_banner_*، sms_enabled) |
+| `GET/PUT /api/v1/settings/admin` | ادمین | همهٔ کلیدهای قابل‌نوشتن |
+| `POST /api/v1/settings/upload-image` | ادمین | آپلود تصویر تنظیمات (multipart، فیلد `file`) → `/uploads/settings/...` |
+
+- اولویت خواندن: **دیتابیس ← متغیر محیطی** (مثلاً `sms_driver` از پنل مقدم بر `SMS_DRIVER` در `.env` است).
+- کلید `smsir_api_key` هرگز در پاسخ public افشا نمی‌شود.
+- ارسال OTP ثبت‌نام/ورود مشتری از طریق sms.ir: در پنل «تنظیمات سایت → پیامک» کلید `X-API-KEY`، شمارهٔ خط اختصاصی و شناسهٔ قالب (پارامتر `CODE`) را وارد و ذخیره کنید. بدون قالب، از خط اختصاصی (`/v1/send/bulk`) استفاده می‌شود.

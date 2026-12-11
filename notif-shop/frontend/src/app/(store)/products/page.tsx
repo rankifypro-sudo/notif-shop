@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Loader2, SlidersHorizontal, PackageSearch } from 'lucide-react';
+import { Loader2, SlidersHorizontal, PackageSearch, Flame, X } from 'lucide-react';
 import { products as fallbackProducts } from '@/data';
 import { api, mapApiProduct, ApiCategory } from '@/lib/api';
 import ProductCard from '@/components/ProductCard';
@@ -25,6 +25,7 @@ function ProductsContent() {
   const search = (searchParams?.get('search') ?? '').trim();
   const category = (searchParams?.get('category') ?? '').trim();
   const sort = searchParams?.get('sort') ?? 'newest';
+  const discounted = ['1', 'true'].includes((searchParams?.get('discounted') ?? '').toLowerCase());
   const page = Math.max(1, Number(searchParams?.get('page') ?? '1') || 1);
 
   const [items, setItems] = useState<Product[]>([]);
@@ -49,6 +50,7 @@ function ProductsContent() {
     const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE), sort });
     if (search) params.set('search', search);
     if (category) params.set('category', category);
+    if (discounted) params.set('discounted', '1');
     api.getProducts(`?${params.toString()}`)
       .then((res) => {
         if (cancelled) return;
@@ -67,7 +69,7 @@ function ProductsContent() {
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [search, category, sort, page]);
+  }, [search, category, sort, page, discounted]);
 
   useEffect(() => {
     let cancelled = false;
@@ -83,18 +85,28 @@ function ProductsContent() {
         { label: 'فروشگاه', href: '/products' },
         ...(category ? [{ label: categories.find((c) => c.slug === category)?.name ?? category }] : []),
         ...(search ? [{ label: `جستجو: ${search}` }] : []),
+        ...(discounted ? [{ label: 'هات‌سیل' }] : []),
       ]} />
 
       <div className="max-w-7xl mx-auto px-4 py-6">
         {/* سربرگ + فیلترها */}
         <div className="flex flex-wrap items-end justify-between gap-4 mb-5">
           <div>
-            <h1 className="text-2xl font-black text-gray-900">محصولات نوتیف</h1>
+            <h1 className="text-2xl font-black text-gray-900 flex items-center gap-2">
+              {discounted && <Flame size={24} className="text-orange-500 fill-orange-400" />}
+              {discounted ? 'هات‌سیل — محصولات تخفیف‌دار' : 'محصولات نوتیف'}
+            </h1>
             <p className="text-xs text-gray-400 mt-1">
               {offline ? 'محصولات نمونه (عدم اتصال به سرور)' : `${toFaDigits(total)} محصول`}
               {search && <> برای «<span className="text-teal-700 font-bold">{search}</span>»</>}
             </p>
           </div>
+          {discounted && (
+            <button onClick={() => setParams({ discounted: undefined, page: undefined })}
+              className="flex items-center gap-2 text-xs font-black text-orange-700 bg-orange-50 border border-orange-200 rounded-xl px-4 py-2 hover:bg-orange-100 transition-colors">
+              <Flame size={14} /> فقط تخفیف‌دار <X size={13} />
+            </button>
+          )}
           <label className="flex items-center gap-2 text-sm text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2">
             <SlidersHorizontal size={16} className="text-teal-600" />
             <select

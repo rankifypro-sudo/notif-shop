@@ -105,7 +105,7 @@ frontend/
 | حساب مشتری — پروفایل | `GET /auth/me`، `PUT /auth/me/update` |
 | علاقه‌مندی‌ها | `GET/POST /users/favorites`، `DELETE /users/favorites/{id}` |
 | فروشگاه — همه محصولات | `GET /products` (با search/category/sort/page) |
-| فروشگاه — سینگل محصول | `GET /products/{slug}` |
+| فروشگاه — سینگل محصول | `GET /products/{slug}` — صفحه: تب‌های «توضیحات»/«مشخصات فنی»، «مشاهده بیشتر» برای توضیحات بلند، زیر آن محصولات مشابه (هم‌دسته) و مرتبط (هم‌برند) |
 | بنرهای هیرو/کناری/پرومو (صفحه اصلی) | `GET /banners/active?placement=…` |
 | نوار بالایی پروموها | `GET /promos/active` |
 | نوار پرومو موبایل (زیر هدر) | `GET /promos/active` (فقط هنگام وجود پروموی فعال) |

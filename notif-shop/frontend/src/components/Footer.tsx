@@ -1,9 +1,21 @@
 "use client";
 
+import { useEffect, useState } from 'react';
 import { Bell, Phone, MapPin } from 'lucide-react';
 import Link from 'next/link';
+import { api } from '@/lib/api';
 
 export default function Footer() {
+  const [logo, setLogo] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    api.getPublicSettings()
+      .then((s) => { if (!cancelled && s.site_logo) setLogo(String(s.site_logo)); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
   return (
     <footer className="relative mt-10">
       {/* ===== WAVE SVG ===== */}
@@ -57,18 +69,26 @@ export default function Footer() {
             {/* Brand */}
             <div className="lg:col-span-1">
               <div className="flex items-center gap-2.5 mb-5">
-                <div className="w-11 h-11 bg-white/10 backdrop-blur-sm rounded-xl flex items-center justify-center border border-yellow-400/20 shadow-lg shadow-yellow-400/5">
-                  <Bell className="text-yellow-300" size={22} />
-                </div>
-                <div>
-                  <span className="text-2xl font-black text-white block leading-none">نوتیف</span>
-                  <span
-                    className="text-[10px] tracking-[0.35em]"
-                    style={{ fontFamily: 'Arial, sans-serif', color: 'rgba(251,191,36,0.55)' }}
-                  >
-                    NOTIF STORE
-                  </span>
-                </div>
+                {logo ? (
+                  <div className="h-12 flex items-center bg-white/95 rounded-xl px-3 shadow-lg shadow-yellow-400/5 border border-yellow-400/20">
+                    <img src={logo} alt="نوتیف" className="h-8 w-auto max-w-[160px] object-contain" />
+                  </div>
+                ) : (
+                  <>
+                    <div className="w-11 h-11 bg-white/10 backdrop-blur-sm rounded-xl flex items-center justify-center border border-yellow-400/20 shadow-lg shadow-yellow-400/5">
+                      <Bell className="text-yellow-300" size={22} />
+                    </div>
+                    <div>
+                      <span className="text-2xl font-black text-white block leading-none">نوتیف</span>
+                      <span
+                        className="text-[10px] tracking-[0.35em]"
+                        style={{ fontFamily: 'Arial, sans-serif', color: 'rgba(251,191,36,0.55)' }}
+                      >
+                        NOTIF STORE
+                      </span>
+                    </div>
+                  </>
+                )}
               </div>
               <p className="text-teal-200/65 text-sm leading-7 mb-4">
                 فروشگاه تخصصی موبایل و لوازم جانبی

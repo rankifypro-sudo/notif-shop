@@ -8,7 +8,7 @@ from apps.products.models import Product
 from apps.products.serializers import ProductResponseSerializer
 from apps.users import services
 from apps.users.models import Favorite
-from apps.users.serializers import UserCreateSerializer, UserResponseSerializer, UserUpdateSerializer
+from apps.users.serializers import FavoriteCreateSerializer, UserCreateSerializer, UserResponseSerializer, UserUpdateSerializer
 
 
 @api_view(["GET", "POST"])
@@ -61,10 +61,11 @@ def favorites_collection(request):
         products = [f.product for f in favorites]
         return Response(ProductResponseSerializer(products, many=True).data)
 
-    product_id = request.data.get("product_id")
+    serializer = FavoriteCreateSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
     try:
-        product = Product.objects.get(id=product_id)
-    except (Product.DoesNotExist, ValueError, TypeError):
+        product = Product.objects.get(id=serializer.validated_data["product_id"])
+    except Product.DoesNotExist:
         raise BusinessRuleError("محصول یافت نشد", 404)
     favorite, created = Favorite.objects.get_or_create(user=request.user, product=product)
     return Response(

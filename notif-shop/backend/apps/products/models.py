@@ -45,12 +45,18 @@ class Product(TimeStampModel):
     image = models.CharField(max_length=500, blank=True, null=True)
     gallery = models.JSONField(blank=True, null=True)
     video_url = models.CharField(max_length=500, blank=True, null=True)
+    # مشخصات فنی محصول: [{"name": "حافظه داخلی", "value": "256GB"}, ...]
+    specs = models.JSONField(blank=True, null=True, default=list)
 
     # وضعیت
     badge = models.CharField(max_length=50, blank=True, null=True)
     is_active = models.BooleanField(default=True)
     is_featured = models.BooleanField(default=False)
     is_new = models.BooleanField(default=False)
+    # پیش‌نویس/منتشر شده — پیش‌نویس در استورفرانت دیده نمی‌شود
+    STATUS_DRAFT = "draft"
+    STATUS_PUBLISHED = "published"
+    status = models.CharField(max_length=20, default=STATUS_PUBLISHED, db_index=True)
 
     # محصولات متغیر
     has_variations = models.BooleanField(default=False)

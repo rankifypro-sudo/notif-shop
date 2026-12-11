@@ -59,14 +59,14 @@ export default function ProductCard({ product }: ProductCardProps) {
         </Link>
 
         {/* Dark overlay on hover */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/5 to-transparent opacity-0 group-hover:opacity-100 transition-all duration-500" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/5 to-transparent opacity-0 group-hover:opacity-100 transition-all duration-500 pointer-events-none" />
 
         {/* Shimmer sweep */}
         <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/20 to-transparent skew-x-12 pointer-events-none" />
 
         {/* Badge — top right */}
         {product.badge && (
-          <div className="absolute top-3 right-3 z-10">
+          <div className="absolute top-3 right-3 z-10 pointer-events-none">
             <div className="relative">
               <div className="bg-gradient-to-r from-teal-600 to-teal-500 text-white text-[10px] sm:text-[11px] font-black py-1.5 px-3 rounded-xl shadow-lg shadow-teal-600/30 flex items-center gap-1">
                 <span className="w-1.5 h-1.5 bg-yellow-400 rounded-full animate-pulse" />
@@ -78,7 +78,7 @@ export default function ProductCard({ product }: ProductCardProps) {
 
         {/* Discount — top left */}
         {product.discount && (
-          <div className="absolute top-3 left-3 z-10">
+          <div className="absolute top-3 left-3 z-10 pointer-events-none">
             <div className="relative bg-gradient-to-br from-red-500 to-rose-600 text-white text-[11px] font-black py-1.5 px-2.5 rounded-xl shadow-lg shadow-red-500/30 flex flex-col items-center leading-none">
               <span className="text-[15px] leading-none">{product.discount}٪</span>
               <span className="text-[8px] font-bold mt-0.5 opacity-80">تخفیف</span>
@@ -116,7 +116,7 @@ export default function ProductCard({ product }: ProductCardProps) {
         </div>
 
         {/* Category chip — bottom right of image */}
-        <div className="absolute bottom-3 right-3 z-10 opacity-100 group-hover:opacity-0 transition-opacity duration-300">
+        <div className="absolute bottom-3 right-3 z-10 opacity-100 group-hover:opacity-0 transition-opacity duration-300 pointer-events-none">
           <span className="bg-white/90 backdrop-blur-sm text-teal-700 text-[10px] font-bold px-2.5 py-1 rounded-lg shadow-sm border border-white/60">
             {product.category}
           </span>

@@ -1,13 +1,18 @@
 "use client";
 
-import { useState } from 'react';
-import { Save, Store, Globe, Truck, CreditCard, Bell, Shield, Palette } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Save, Store, Globe, Truck, CreditCard, Bell, Palette, MapPin, Image as ImageIcon, Info, Loader2, Percent, Timer, Trash2 } from 'lucide-react';
+import { api, uploadImage } from '@/lib/api';
+import { isoToShamsi, isoToShamsiDateTime, shamsiToIso, shamsiDateTimeToIso, todayShamsi } from '@/lib/jalali';
 
-type Tab = 'general' | 'seo' | 'social' | 'shipping' | 'payment' | 'notifications' | 'appearance';
+type Tab = 'general' | 'seo' | 'social' | 'shipping' | 'payment' | 'contact' | 'about' | 'discount' | 'notiftime' | 'notifications' | 'appearance';
 
 export default function SettingsPage() {
   const [tab, setTab] = useState<Tab>('general');
   const [saved, setSaved] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState<'contact' | 'about' | 'logo' | null>(null);
 
   // General
   const [shopName, setShopName] = useState('فروشگاه نوتیف');
@@ -15,8 +20,6 @@ export default function SettingsPage() {
   const [phone, setPhone] = useState('0902748429');
   const [email, setEmail] = useState('info@notif-shop.ir');
   const [address, setAddress] = useState('رشت، حمیدیان، خیابان جمهوری، نبش کوچه ایثار، پلاک ۲۳');
-  const [logo, setLogo] = useState('');
-  const [favicon, setFavicon] = useState('');
 
   // SEO
   const [seoTitle, setSeoTitle] = useState('نوتیف | فروشگاه تخصصی موبایل و لوازم جانبی در رشت');
@@ -36,13 +39,146 @@ export default function SettingsPage() {
   const [localDelivery, setLocalDelivery] = useState(true);
   const [nationalShip, setNationalShip] = useState(true);
 
-  // Payment
+  // Payment (persisted to backend)
   const [onlinePayment, setOnlinePayment] = useState(true);
   const [codPayment, setCodPayment] = useState(true);
   const [cardPayment, setCardPayment] = useState(true);
-  const [merchantId, setMerchantId] = useState('');
 
-  const handleSave = () => { setSaved(true); setTimeout(() => setSaved(false), 2000); };
+  // Contact (persisted to backend)
+  const [contactPhone, setContactPhone] = useState('0902748429');
+  const [contactEmail, setContactEmail] = useState('');
+  const [contactAddress, setContactAddress] = useState('رشت، حمیدیان، خیابان جمهوری، نبش کوچه ایثار، پلاک ۲۳');
+  const [contactHours, setContactHours] = useState('شنبه تا چهارشنبه: ۹:۰۰ — ۲۱:۰۰\nپنجشنبه: ۹:۰۰ — ۱۸:۰۰\nجمعه: تعطیل');
+  const [contactImage, setContactImage] = useState('');
+  const [contactMapLink, setContactMapLink] = useState('');
+
+  // About (persisted to backend)
+  const [aboutImage, setAboutImage] = useState('');
+  const [aboutTitle, setAboutTitle] = useState('');
+  const [aboutSubtitle, setAboutSubtitle] = useState('');
+
+  // SMS / sms.ir (persisted to backend)
+  const [smsDriver, setSmsDriver] = useState<'console' | 'smsir'>('console');
+  const [smsirApiKey, setSmsirApiKey] = useState('');
+  const [smsirLineNumber, setSmsirLineNumber] = useState('');
+  const [smsirTemplateId, setSmsirTemplateId] = useState('');
+
+  // تخفیف کلی (persisted)
+  const [gdEnabled, setGdEnabled] = useState(false);
+  const [gdPercent, setGdPercent] = useState('');
+  const [gdStart, setGdStart] = useState(''); // شمسی 1404/09/15
+  const [gdEnd, setGdEnd] = useState('');
+
+  // نوتیف تایم (persisted)
+  const [ntEnabled, setNtEnabled] = useState(false);
+  const [ntTitle, setNtTitle] = useState('نوتیف تایم');
+  const [ntEnd, setNtEnd] = useState(''); // شمسی «1404/09/15 23:59»
+
+  // لوگوی سایت (persisted)
+  const [siteLogo, setSiteLogo] = useState('');
+
+  const fileRef = useRef<HTMLInputElement>(null);
+  const uploadTarget = useRef<'contact' | 'about' | 'logo'>('contact');
+
+  useEffect(() => {
+    let cancelled = false;
+    api.getAdminSettings()
+      .then((s) => {
+        if (cancelled) return;
+        if (s.contact_phone != null) setContactPhone(String(s.contact_phone));
+        if (s.contact_email != null) setContactEmail(String(s.contact_email));
+        if (s.contact_address != null && s.contact_address !== '') setContactAddress(String(s.contact_address));
+        if (s.contact_hours != null && s.contact_hours !== '') setContactHours(String(s.contact_hours));
+        if (s.contact_image != null) setContactImage(String(s.contact_image));
+        if (s.contact_map_link != null) setContactMapLink(String(s.contact_map_link));
+        if (s.about_banner_image != null) setAboutImage(String(s.about_banner_image));
+        if (s.about_banner_title != null) setAboutTitle(String(s.about_banner_title));
+        if (s.about_banner_subtitle != null) setAboutSubtitle(String(s.about_banner_subtitle));
+        if (s.sms_driver === 'smsir' || s.sms_driver === 'console') setSmsDriver(s.sms_driver);
+        if (s.smsir_api_key != null) setSmsirApiKey(String(s.smsir_api_key));
+        if (s.smsir_line_number != null) setSmsirLineNumber(String(s.smsir_line_number));
+        if (s.smsir_template_id != null) setSmsirTemplateId(String(s.smsir_template_id));
+        if (typeof s.online_payment_enabled === 'boolean') setOnlinePayment(s.online_payment_enabled);
+        if (typeof s.cod_payment_enabled === 'boolean') setCodPayment(s.cod_payment_enabled);
+        if (typeof s.card_payment_enabled === 'boolean') setCardPayment(s.card_payment_enabled);
+        if (typeof s.global_discount_enabled === 'boolean') setGdEnabled(s.global_discount_enabled);
+        if (s.global_discount_percent != null) setGdPercent(String(s.global_discount_percent));
+        if (s.global_discount_start) setGdStart(isoToShamsi(String(s.global_discount_start)));
+        if (s.global_discount_end) setGdEnd(isoToShamsi(String(s.global_discount_end)));
+        if (typeof s.notif_time_enabled === 'boolean') setNtEnabled(s.notif_time_enabled);
+        if (s.notif_time_title) setNtTitle(String(s.notif_time_title));
+        if (s.notif_time_end) setNtEnd(isoToShamsiDateTime(String(s.notif_time_end)));
+        if (s.site_logo != null) setSiteLogo(String(s.site_logo));
+      })
+      .catch(() => setLoadError('بارگذاری تنظیمات از سرور ممکن نشد؛ مقادیر پیش‌فرض نمایش داده می‌شود.'));
+    return () => { cancelled = true; };
+  }, []);
+
+  const pickImage = (target: 'contact' | 'about' | 'logo') => {
+    uploadTarget.current = target;
+    fileRef.current?.click();
+  };
+
+  const onFilePicked = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    const target = uploadTarget.current;
+    setUploading(target);
+    try {
+      const url = await uploadImage(f, 'settings');
+      if (target === 'contact') setContactImage(url); else if (target === 'about') setAboutImage(url); else setSiteLogo(url);
+    } catch {
+      alert('آپلود تصویر ناموفق بود');
+    } finally {
+      setUploading(null);
+    }
+  };
+
+  const handleSave = async () => {
+    const gdStartIso = gdStart.trim() ? shamsiToIso(gdStart) : '';
+    const gdEndIso = gdEnd.trim() ? shamsiToIso(gdEnd) : '';
+    const ntEndIso = ntEnd.trim() ? shamsiDateTimeToIso(ntEnd) : '';
+    if (gdStart.trim() && !gdStartIso) { alert('تاریخ شروع تخفیف کلی نامعتبر است (مثال: ' + todayShamsi() + ')'); return; }
+    if (gdEnd.trim() && !gdEndIso) { alert('تاریخ پایان تخفیف کلی نامعتبر است (مثال: ' + todayShamsi() + ')'); return; }
+    if (ntEnd.trim() && !ntEndIso) { alert('تاریخ/ساعت پایان نوتیف تایم نامعتبر است (مثال: 1404/09/15 23:59)'); return; }
+    const gdPct = Math.max(0, Math.min(100, Number(gdPercent) || 0));
+    setSaving(true);
+    try {
+      await api.saveAdminSettings({
+        global_discount_enabled: gdEnabled,
+        global_discount_percent: gdPct,
+        global_discount_start: gdStartIso ?? '',
+        global_discount_end: gdEndIso ?? '',
+        notif_time_enabled: ntEnabled,
+        notif_time_title: ntTitle,
+        notif_time_end: ntEndIso ?? '',
+        site_logo: siteLogo,
+        contact_phone: contactPhone,
+        contact_email: contactEmail,
+        contact_address: contactAddress,
+        contact_hours: contactHours,
+        contact_image: contactImage,
+        contact_map_link: contactMapLink,
+        about_banner_image: aboutImage,
+        about_banner_title: aboutTitle,
+        about_banner_subtitle: aboutSubtitle,
+        sms_driver: smsDriver,
+        smsir_api_key: smsirApiKey,
+        smsir_line_number: smsirLineNumber,
+        smsir_template_id: smsirTemplateId,
+        online_payment_enabled: onlinePayment,
+        cod_payment_enabled: codPayment,
+        card_payment_enabled: cardPayment,
+      });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    } catch {
+      alert('ذخیره تنظیمات ناموفق بود');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const tabs: { id: Tab; label: string; icon: any }[] = [
     { id: 'general', label: 'عمومی', icon: Store },
@@ -50,8 +186,12 @@ export default function SettingsPage() {
     { id: 'social', label: 'شبکه‌ها', icon: Globe },
     { id: 'shipping', label: 'ارسال', icon: Truck },
     { id: 'payment', label: 'پرداخت', icon: CreditCard },
+    { id: 'contact', label: 'تماس با ما', icon: MapPin },
+    { id: 'about', label: 'درباره ما', icon: ImageIcon },
+    { id: 'discount', label: 'تخفیف کلی', icon: Percent },
+    { id: 'notiftime', label: 'نوتیف تایم', icon: Timer },
     { id: 'appearance', label: 'ظاهر', icon: Palette },
-    { id: 'notifications', label: 'اعلان‌ها', icon: Bell },
+    { id: 'notifications', label: 'پیامک / اعلان‌ها', icon: Bell },
   ];
 
   const I = ({ value, onChange, placeholder, dir, type = 'text' }: any) => (
@@ -68,15 +208,51 @@ export default function SettingsPage() {
     </label>
   );
 
+  const ImageUploader = ({ image, target, hint }: { image: string; target: 'contact' | 'about' | 'logo'; hint: string }) => (
+    <div>
+      <label className="block text-sm font-bold text-gray-700 mb-1.5">{target === 'logo' ? 'فایل لوگو' : 'تصویر بنر'}</label>
+      <div
+        onClick={() => pickImage(target)}
+        className={`relative border-2 border-dashed border-gray-200 rounded-2xl overflow-hidden cursor-pointer hover:border-teal-400 transition-colors bg-gray-50/50 ${target === 'logo' ? 'h-28' : 'h-40'} flex items-center justify-center`}
+      >
+        {image ? (
+          <>
+            <img src={image} alt="پیش‌نمایش بنر" className="w-full h-full object-cover" />
+            <div className="absolute inset-0 bg-black/40 opacity-0 hover:opacity-100 transition-opacity flex items-center justify-center text-white text-sm font-bold">تغییر تصویر</div>
+          </>
+        ) : (
+          <div className="text-center text-gray-400">
+            {uploading === target ? <Loader2 size={26} className="animate-spin mx-auto mb-2" /> : <ImageIcon size={26} className="mx-auto mb-2" />}
+            <p className="text-sm font-bold">برای آپلود کلیک کنید</p>
+            <p className="text-[11px] mt-1">JPG, PNG, WebP — {hint}</p>
+          </div>
+        )}
+      </div>
+      {image && (
+        <button onClick={() => (target === 'contact' ? setContactImage('') : target === 'about' ? setAboutImage('') : setSiteLogo(''))}
+          className="mt-2 text-xs font-bold text-red-500 hover:text-red-600">حذف تصویر</button>
+      )}
+    </div>
+  );
+
+  const smsReady = smsDriver === 'smsir' && smsirApiKey.trim() && (smsirTemplateId.trim() || smsirLineNumber.trim());
+
   return (
     <div className="p-5 sm:p-6 max-w-5xl mx-auto space-y-5">
       <div className="flex items-center justify-between">
         <div><h2 className="text-xl font-black text-gray-800">تنظیمات سایت</h2><p className="text-sm text-gray-400 mt-0.5">تنظیمات عمومی فروشگاه نوتیف</p></div>
         <div className="flex items-center gap-2">
           {saved && <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-2 rounded-xl animate-fade-in-up">✅ ذخیره شد!</span>}
-          <button onClick={handleSave} className="bg-gradient-to-r from-teal-600 to-teal-700 text-white font-black py-2.5 px-6 rounded-xl shadow-lg shadow-teal-600/20 flex items-center gap-2"><Save size={16} /> ذخیره تنظیمات</button>
+          <button onClick={handleSave} disabled={saving}
+            className="bg-gradient-to-r from-teal-600 to-teal-700 text-white font-black py-2.5 px-6 rounded-xl shadow-lg shadow-teal-600/20 flex items-center gap-2 disabled:opacity-60">
+            {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} ذخیره تنظیمات
+          </button>
         </div>
       </div>
+
+      {loadError && <p className="text-xs font-bold text-amber-600 bg-amber-50 border border-amber-100 rounded-xl px-4 py-2">{loadError}</p>}
+
+      <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={onFilePicked} />
 
       <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
         {tabs.map(t => { const Icon = t.icon; return (
@@ -130,23 +306,178 @@ export default function SettingsPage() {
         </>)}
 
         {tab === 'payment' && (<>
-          <h3 className="font-black text-gray-700 border-b border-gray-100 pb-3">💳 درگاه پرداخت</h3>
-          <div><label className="block text-sm font-bold text-gray-700 mb-1.5">Merchant ID درگاه</label><I value={merchantId} onChange={setMerchantId} placeholder="xxxxxxxx-xxxx-xxxx" dir="ltr" /></div>
+          <h3 className="font-black text-gray-700 border-b border-gray-100 pb-3">💳 روش‌های پرداخت</h3>
           <Toggle value={onlinePayment} onChange={setOnlinePayment} label="پرداخت آنلاین (درگاه بانکی)" />
           <Toggle value={codPayment} onChange={setCodPayment} label="پرداخت در محل (فقط رشت)" />
           <Toggle value={cardPayment} onChange={setCardPayment} label="کارت به کارت" />
+          <div className="flex items-start gap-2 text-xs text-gray-500 bg-gray-50 rounded-xl px-4 py-3 leading-6">
+            <Info size={14} className="mt-0.5 shrink-0 text-gray-400" />
+            <span>روش‌های پرداخت به‌صورت آنی ذخیره می‌شوند و در مرحلهٔ پرداخت سبد خرید اعمال می‌شوند. اتصال درگاه‌های بانکی (سپ / ترب‌پی) و فعال‌سازی آن‌ها از همین بخش انجام خواهد شد.</span>
+          </div>
         </>)}
 
-        {tab === 'appearance' && (<>
-          <h3 className="font-black text-gray-700 border-b border-gray-100 pb-3">🎨 ظاهر سایت</h3>
-          <p className="text-sm text-gray-500">تنظیمات رنگ‌بندی و فونت در نسخه بعدی فعال خواهد شد.</p>
+        {tab === 'contact' && (<>
+          <h3 className="font-black text-gray-700 border-b border-gray-100 pb-3">📞 تماس با ما</h3>
+          <ImageUploader image={contactImage} target="contact" hint="پیشنهاد: ۱۶۰۰×۹۰۰ پیکسل" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div><label className="block text-sm font-bold text-gray-700 mb-1.5">شماره تماس</label><I value={contactPhone} onChange={setContactPhone} dir="ltr" placeholder="0902748429" /></div>
+            <div><label className="block text-sm font-bold text-gray-700 mb-1.5">ایمیل</label><I value={contactEmail} onChange={setContactEmail} dir="ltr" placeholder="info@notif-shop.ir" /></div>
+          </div>
+          <div><label className="block text-sm font-bold text-gray-700 mb-1.5">آدرس فروشگاه</label>
+            <textarea value={contactAddress} onChange={e => setContactAddress(e.target.value)} rows={2} className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm focus:border-teal-400 focus:bg-white focus:outline-none resize-none" />
+            <p className="text-[11px] text-gray-400 mt-1">این آدرس هم برای نمایش استفاده می‌شود و هم برای ساخت نقشهٔ گوگل‌مپ در صفحهٔ تماس با ما.</p>
+            {contactAddress.trim() && (
+              <div className="mt-3 rounded-2xl overflow-hidden border border-gray-100 shadow-sm">
+                <iframe
+                  title="پیش‌نمایش نقشهٔ آدرس در گوگل‌مپ"
+                  src={`https://www.google.com/maps?q=${encodeURIComponent(contactAddress.trim())}&z=16&output=embed`}
+                  className="w-full h-44 border-0"
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
+                <a
+                  href={contactMapLink.trim() || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(contactAddress.trim())}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-1.5 text-xs font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 border-t border-teal-100 py-2.5 transition-colors"
+                >
+                  <MapPin size={13} /> مشاهده در گوگل‌مپ
+                </a>
+              </div>
+            )}
+          </div>
+          <div><label className="block text-sm font-bold text-gray-700 mb-1.5">ساعت کاری</label>
+            <textarea value={contactHours} onChange={e => setContactHours(e.target.value)} rows={3} className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm focus:border-teal-400 focus:bg-white focus:outline-none resize-none" />
+          </div>
+          <div>
+            <label className="block text-sm font-bold text-gray-700 mb-1.5">لینک گوگل‌مپ (اختیاری)</label>
+            <I value={contactMapLink} onChange={setContactMapLink} dir="ltr" placeholder="https://maps.app.goo.gl/xxxxxxxx" />
+            <p className="text-[11px] text-gray-400 mt-1">از گوگل‌مپ روی «اشتراک‌گذاری» بزنید و لینک را اینجا بچسبانید؛ اگر خالی بماند، جستجوی آدرس بالا در گوگل‌مپ استفاده می‌شود. کاربر با کلیک روی نقشه به گوگل‌مپ هدایت می‌شود.</p>
+          </div>
+        </>)}
+
+        {tab === 'about' && (<>
+          <h3 className="font-black text-gray-700 border-b border-gray-100 pb-3">🏬 بنر بخش درباره ما</h3>
+          <ImageUploader image={aboutImage} target="about" hint="پیشنهاد: ۱۹۲۰×۶۴۰ پیکسل" />
+          <div><label className="block text-sm font-bold text-gray-700 mb-1.5">عنوان بنر</label><I value={aboutTitle} onChange={setAboutTitle} placeholder="درباره نوتیف" /></div>
+          <div><label className="block text-sm font-bold text-gray-700 mb-1.5">زیرعنوان / توضیح کوتاه</label>
+            <textarea value={aboutSubtitle} onChange={e => setAboutSubtitle(e.target.value)} rows={3} placeholder="فروشگاه تخصصی موبایل و لوازم جانبی در رشت..." className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm focus:border-teal-400 focus:bg-white focus:outline-none resize-none" />
+          </div>
+          <div className="flex items-start gap-2 text-xs text-gray-500 bg-gray-50 rounded-xl px-4 py-3 leading-6">
+            <Info size={14} className="mt-0.5 shrink-0 text-gray-400" />
+            <span>این بنر در بالای صفحهٔ «درباره ما» نمایش داده می‌شود. اگر تصویری انتخاب نکنید، همان ظاهر پیش‌فرض (گرادیانت) حفظ می‌شود.</span>
+          </div>
         </>)}
 
         {tab === 'notifications' && (<>
-          <h3 className="font-black text-gray-700 border-b border-gray-100 pb-3">🔔 اعلان‌ها</h3>
-          <Toggle value={true} onChange={() => {}} label="اعلان ایمیلی سفارش جدید" />
-          <Toggle value={true} onChange={() => {}} label="اعلان پیامکی سفارش جدید" />
-          <Toggle value={false} onChange={() => {}} label="اعلان هشدار موجودی کم" />
+          <h3 className="font-black text-gray-700 border-b border-gray-100 pb-3">🔔 پیامک (sms.ir) — کد ورود مشتریان</h3>
+          <div className="flex items-start gap-2 text-xs text-gray-600 bg-teal-50/60 border border-teal-100 rounded-xl px-4 py-3 leading-6">
+            <Info size={14} className="mt-0.5 shrink-0 text-teal-500" />
+            <span>کد تایید ثبت‌نام/ورود مشتری از طریق پنل <b>sms.ir</b> ارسال می‌شود. مقادیر را از پنل خود در sms.ir بردارید و ذخیره کنید؛ در حالت «کنسولی» هیچ پیامکی ارسال نمی‌شود (کد در لاگ سرور چاپ می‌شود).</span>
+          </div>
+          <div>
+            <label className="block text-sm font-bold text-gray-700 mb-1.5">نوع ارسال</label>
+            <select value={smsDriver} onChange={e => setSmsDriver(e.target.value as 'console' | 'smsir')}
+              className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm focus:border-teal-400 focus:outline-none">
+              <option value="console">کنسولی (توسعه — بدون ارسال واقعی)</option>
+              <option value="smsir">sms.ir — ارسال واقعی</option>
+            </select>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="md:col-span-2">
+              <label className="block text-sm font-bold text-gray-700 mb-1.5">کلید API (X-API-KEY)</label>
+              <I value={smsirApiKey} onChange={setSmsirApiKey} dir="ltr" placeholder="کلید وب‌سرویس از پنل sms.ir" type="password" />
+            </div>
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-1.5">شماره خط اختصاصی</label>
+              <I value={smsirLineNumber} onChange={setSmsirLineNumber} dir="ltr" placeholder="مثلاً 3000xxxxxxxx" />
+              <p className="text-[11px] text-gray-400 mt-1">اگر «شناسه قالب» تنظیم شود، کد تایید با خط خدماتی قالب‌دار ارسال می‌شود و ابتدای صف/لیست سیاه مهم نیست.</p>
+            </div>
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-1.5">شناسهٔ قالب کد تایید (Template ID)</label>
+              <I value={smsirTemplateId} onChange={setSmsirTemplateId} dir="ltr" placeholder="مثلاً 123456" />
+              <p className="text-[11px] text-gray-400 mt-1">قالب باید پارامتر <code dir="ltr">CODE</code> داشته باشد؛ مقدار آن همان کد ۵ رقمی ورود است.</p>
+            </div>
+          </div>
+          <div className={`text-xs font-bold rounded-xl px-4 py-3 ${smsReady ? 'text-emerald-700 bg-emerald-50 border border-emerald-100' : 'text-amber-700 bg-amber-50 border border-amber-100'}`}>
+            {smsReady
+              ? '✅ sms.ir پیکربندی شده است؛ کدهای ورود برای مشتریان پیامک می‌شود.'
+              : '⚠️ هنوز کامل پیکربندی نشده — تا زمانی که «کنسولی» انتخاب باشد، پیامکی ارسال نمی‌شود.'}
+          </div>
+        </>)}
+
+        {tab === 'discount' && (<>
+          <h3 className="font-black text-gray-700 border-b border-gray-100 pb-3">🏷️ تخفیف کلی فروشگاه</h3>
+          <p className="text-xs text-gray-500 leading-6">با فعال‌کردن این بخش، درصد تخفیف تعیین‌شده به‌صورت خودکار روی <b>تمام محصولات</b> (که تخفیف قوی‌تری ندارند) اعمال می‌شود؛ در صفحهٔ محصول و سبد خرید قیمت با تخفیف دیده و محاسبه می‌شود.</p>
+          <Toggle value={gdEnabled} onChange={setGdEnabled} label="فعال‌سازی تخفیف کلی فروشگاه" />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-1.5">درصد تخفیف (٪)</label>
+              <input type="number" min={1} max={100} value={gdPercent} onChange={e => setGdPercent(e.target.value)} placeholder="مثلاً ۲۰"
+                className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm font-bold focus:border-teal-400 focus:bg-white focus:outline-none transition-all" />
+            </div>
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-1.5">از تاریخ (شمسی)</label>
+              <input value={gdStart} onChange={e => setGdStart(e.target.value)} placeholder={`${todayShamsi()} (اختیاری)`} dir="ltr"
+                className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm focus:border-teal-400 focus:bg-white focus:outline-none transition-all" />
+            </div>
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-1.5">تا تاریخ (شمسی)</label>
+              <input value={gdEnd} onChange={e => setGdEnd(e.target.value)} placeholder={`${todayShamsi()} (اختیاری)`} dir="ltr"
+                className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm focus:border-teal-400 focus:bg-white focus:outline-none transition-all" />
+            </div>
+          </div>
+          <p className="text-[11px] text-gray-400 -mt-3">تاریخ‌ها را به‌صورت شمسی وارد کنید (مثال: 1404/09/15). خالی گذاشتن یعنی بدون محدودیت زمانی.</p>
+          {gdEnabled && Number(gdPercent) > 0 && (
+            <div className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-xl px-4 py-3">
+              ✅ تخفیف کلی «{Number(gdPercent)}٪» فعال است{gdStart && <> از <b>{gdStart}</b></>}{gdEnd && <> تا <b>{gdEnd}</b></>}.
+            </div>
+          )}
+          <div>
+            <button onClick={() => { setGdEnabled(false); setGdPercent(''); setGdStart(''); setGdEnd(''); }}
+              className="inline-flex items-center gap-2 text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-100 rounded-xl px-4 py-2.5 transition-colors">
+              <Trash2 size={14} /> حذف تخفیف کلی (برداشتن فوری از همهٔ محصولات)
+            </button>
+            <p className="text-[10px] text-gray-400 mt-1.5">با زدن این دکمه و سپس «ذخیره تنظیمات»، تخفیف کلی کاملاً خاموش می‌شود.</p>
+          </div>
+        </>)}
+
+        {tab === 'notiftime' && (<>
+          <h3 className="font-black text-gray-700 border-b border-gray-100 pb-3">⏰ نوتیف تایم — کاروسل محصولات تخفیف‌دار</h3>
+          <p className="text-xs text-gray-500 leading-6">«نوتیف تایم» یک بخش ویژه در صفحهٔ اصلی است که محصولات دارای تخفیف را به‌صورت کاروسل با شمارشگر معکوس نمایش می‌دهد. فقط کافی است فعالش کنید و زمان پایان بگذارید.</p>
+          <Toggle value={ntEnabled} onChange={setNtEnabled} label="فعال‌سازی بخش نوتیف تایم در صفحهٔ اصلی" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-1.5">عنوان بخش</label>
+              <I value={ntTitle} onChange={setNtTitle} placeholder="نوتیف تایم" />
+            </div>
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-1.5">پایان شمارشگر (شمسی + ساعت)</label>
+              <input value={ntEnd} onChange={e => setNtEnd(e.target.value)} placeholder="1404/09/17 23:59" dir="ltr"
+                className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm focus:border-teal-400 focus:bg-white focus:outline-none transition-all" />
+              <p className="text-[11px] text-gray-400 mt-1">مثال: 1404/09/17 23:59 — پس از این زمان، بخش نوتیف تایم به‌صورت خودکار مخفی می‌شود.</p>
+            </div>
+          </div>
+          {ntEnabled && (
+            <div className="text-xs font-bold text-orange-700 bg-orange-50 border border-orange-100 rounded-xl px-4 py-3">
+              🔥 نوتیف تایم فعال است{ntEnd && <> — پایان: «{ntEnd}»</>}. محصولات دارای تخفیف (شامل تخفیف کلی) در صفحهٔ اصلی نمایش داده می‌شوند.
+            </div>
+          )}
+          <div>
+            <button onClick={() => { setNtEnabled(false); setNtEnd(''); }}
+              className="inline-flex items-center gap-2 text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-100 rounded-xl px-4 py-2.5 transition-colors">
+              <Trash2 size={14} /> غیرفعال‌کردن نوتیف تایم
+            </button>
+          </div>
+        </>)}
+
+        {tab === 'appearance' && (<>
+          <h3 className="font-black text-gray-700 border-b border-gray-100 pb-3">🎨 ظاهر سایت — لوگوی فروشگاه</h3>
+          <ImageUploader image={siteLogo} target="logo" hint="پیشنهاد: لوگوی افقی با پس‌زمینهٔ شفاف (PNG)، حداقل ۲۴۰×۸۰ پیکسل" />
+          <div className="flex items-start gap-2 text-xs text-gray-500 bg-gray-50 rounded-xl px-4 py-3 leading-6">
+            <Info size={14} className="mt-0.5 shrink-0 text-gray-400" />
+            <span>لوگو پس از «ذخیره تنظیمات» در هدر و فوتر سایت نمایش داده می‌شود. اگر لوگویی انتخاب نشود، نشانگر پیش‌فرض نوتیف نمایش داده می‌شود.</span>
+          </div>
         </>)}
       </div>
     </div>

@@ -25,10 +25,15 @@ def _console(phone: str, text: str) -> bool:
     return True
 
 
+def _smsir_config():
+    from apps.common import site_settings
+    cfg = site_settings.effective_smsir_config()
+    return cfg["api_key"], cfg["line_number"], cfg["template_id"]
+
+
 def _smsir(phone: str, text: str) -> bool:
     """ارسال ساده از خط اختصاصی (bulk)."""
-    api_key = os.environ.get("SMSIR_API_KEY", "").strip()
-    line_number = os.environ.get("SMSIR_LINE_NUMBER", "").strip()
+    api_key, line_number, _ = _smsir_config()
     if not api_key or not line_number:
         logger.warning("SMSIR_API_KEY / SMSIR_LINE_NUMBER تنظیم نشده‌اند؛ پیامک در کنسول چاپ می‌شود")
         return _console(phone, text)
@@ -57,8 +62,7 @@ def _smsir(phone: str, text: str) -> bool:
 
 def _smsir_verify(phone: str, code: str) -> bool:
     """ارسال کد تایید با قالب از پیش‌ثبت‌شده (خط خدماتی — حتی لیست سیاه)."""
-    api_key = os.environ.get("SMSIR_API_KEY", "").strip()
-    template_id = os.environ.get("SMSIR_TEMPLATE_ID", "").strip()
+    api_key, _, template_id = _smsir_config()
     if not api_key:
         logger.warning("SMSIR_API_KEY تنظیم نشده است؛ پیامک در کنسول چاپ می‌شود")
         return _console(phone, f"کد تایید نوتیف: {code}")
@@ -111,7 +115,8 @@ def _kavenegar(phone: str, text: str) -> bool:
 
 def send_sms(phone: str, text: str) -> bool:
     """ارسال پیامک؛ True یعنی موفق (یا در حالت کنسول: چاپ شد)."""
-    driver = os.environ.get("SMS_DRIVER", "console").strip().lower()
+    from apps.common import site_settings
+    driver = site_settings.effective_sms_driver()
     if driver == "kavenegar":
         return _kavenegar(phone, text)
     if driver == "smsir":
@@ -121,7 +126,8 @@ def send_sms(phone: str, text: str) -> bool:
 
 def send_otp_sms(phone: str, code: str) -> bool:
     """ارسال کد تایید — در حالت sms.ir با قالب خدماتی (verify) اگر template تنظیم باشد."""
-    driver = os.environ.get("SMS_DRIVER", "console").strip().lower()
-    if driver == "smsir" and os.environ.get("SMSIR_TEMPLATE_ID", "").strip():
+    from apps.common import site_settings
+    driver = site_settings.effective_sms_driver()
+    if driver == "smsir" and site_settings.effective_smsir_config()["template_id"]:
         return _smsir_verify(phone, code)
     return send_sms(phone, f"کد تایید نوتیف: {code}\nاین کد تا ۵ دقیقه معتبر است.")

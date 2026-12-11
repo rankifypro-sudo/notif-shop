@@ -74,9 +74,43 @@ def get_order(order_id: int) -> Order:
     return order
 
 
+def _effective_item_prices(items):
+    """قیمت واقعی هر آیتم را سمت سرور محاسبه می‌کند (تخفیف محصول + تخفیف کلی).
+
+    اگر product_id معتبر و محصول «منتشرشده» باشد، قیمت از دیتابیس خوانده می‌شود
+    (نه از مبلغی که کلاینت فرستاده) تا تخفیف کلی/جزئی روی مبلغ قابل پرداخت اعمال شود.
+    آیتم‌های بدون product_id یا نامعتبر: قیمت کلاینت (سازگاری با فرم سفارشی).
+    """
+    from apps.common import site_settings
+    from apps.products.models import Product
+
+    global_pct = site_settings.get_active_global_discount()
+    ids = [item.get("product_id") for item in items if item.get("product_id")]
+    products = {p.id: p for p in Product.objects.filter(pk__in=ids, status=Product.STATUS_PUBLISHED)} if ids else {}
+
+    resolved = []
+    for item in items:
+        qty = int(item.get("quantity") or 1)
+        pid = item.get("product_id")
+        p = products.get(pid) if pid else None
+        if p is not None:
+            own = p.discount or 0
+            pct = max(own, global_pct) if global_pct else own
+            pct = min(100, max(0, pct))
+            unit = int(round(p.price * (1 - pct / 100))) if pct else int(p.price)
+            if unit < 0:
+                unit = 0
+            resolved.append({"product_id": p.id, "price": unit, "quantity": qty})
+        else:
+            if pid:
+                raise BusinessRuleError("محصولی یافت نشد یا منتشر نشده است؛ سبد خرید را به‌روزرسانی کنید", 400)
+            resolved.append({"product_id": None, "price": int(item["price"]), "quantity": qty})
+    return resolved
+
+
 @transaction.atomic
 def create_order(validated: dict, user=None) -> Order:
-    items = validated["items"]
+    items = _effective_item_prices(validated["items"])
     subtotal = sum(item["price"] * item["quantity"] for item in items)
 
     discount_code_raw = (validated.get("discount_code") or "").strip()

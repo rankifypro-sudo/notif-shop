@@ -10,6 +10,7 @@ import {
 import { api, customerToken, setCustomerToken, clearCustomerToken, type CustomerUser, type ApiMyOrder } from '@/lib/api';
 import { formatPrice } from '@/data';
 import Breadcrumb from '@/components/Breadcrumb';
+import { invalidateFavorites } from '@/lib/favorites';
 
 const FA_NUM = ['۰','۱','۲','۳','۴','۵','۶','۷','۸','۹'];
 const faDigits = (s: string) => s.replace(/\d/g, (d) => FA_NUM[Number(d)]);
@@ -139,6 +140,7 @@ function AccountContent() {
         ? await api.registerCustomer({ phone: phone.trim(), code: code.trim(), first_name: firstName.trim(), last_name: lastName.trim() })
         : await api.loginWithOtp(phone.trim(), code.trim());
       setCustomerToken(res.access_token);
+      invalidateFavorites();   // کش علاقه‌مندی‌های حساب قبلی پاک شود
       await loadMe();
       resetForms();
       if (next === 'favorites') router.push('/favorites');
@@ -165,6 +167,7 @@ function AccountContent() {
   const logout = async () => {
     try { await api.logoutCustomer(); } catch { /* خروج محلی مهم است */ }
     clearCustomerToken();
+    invalidateFavorites();   // کش علاقه‌مندی‌ها برای حساب بعدی پاک می‌شود
     setUser(null);
   };
 

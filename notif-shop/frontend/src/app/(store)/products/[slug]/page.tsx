@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
   Star, ShoppingCart, Heart, Loader2, Check, Truck, ShieldCheck, RotateCcw, Minus, Plus, ArrowRight,
+  FileText, ListChecks, ChevronDown, ChevronUp, Cpu,
 } from 'lucide-react';
-import { products as fallbackProducts, formatPrice } from '@/data';
-import { api, type ApiProduct } from '@/lib/api';
+import { products as fallbackProducts, formatPrice, type Product } from '@/data';
+import { api, mapApiProduct, type ApiProduct } from '@/lib/api';
 import Breadcrumb from '@/components/Breadcrumb';
+import ProductCarousel from '@/components/ProductCarousel';
 import { addToCart } from '@/lib/cart';
 import { getFavoriteIds, toggleFavorite, subscribeFavorites, favoriteIdsCached } from '@/lib/favorites';
 
@@ -24,6 +26,16 @@ export default function ProductDetailPage() {
   const [added, setAdded] = useState(false);
   const [isFav, setIsFav] = useState(false);
   const [favBusy, setFavBusy] = useState(false);
+  const [activeTab, setActiveTab] = useState<'desc' | 'specs'>('desc');
+  const [descExpanded, setDescExpanded] = useState(false);
+  const [similarProducts, setSimilarProducts] = useState<Product[]>([]);
+  const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
+  const detailsRef = useRef<HTMLDivElement>(null);
+
+  const scrollToDetails = (tab: 'desc' | 'specs') => {
+    setActiveTab(tab);
+    window.setTimeout(() => detailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -58,6 +70,67 @@ export default function ProductDetailPage() {
     getFavoriteIds().then((ids) => setIsFav(ids.has(product.id)));
     return subscribeFavorites(() => setIsFav(favoriteIdsCached()?.has(product.id) ?? false));
   }, [product?.id]);
+
+  // محصولات مشابه (هم‌دسته) و زیر آن محصولات مرتبط (هم‌برند / ویژه)
+  useEffect(() => {
+    if (!product) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const catSlug = product.category?.slug;
+        const simRes = catSlug
+          ? await api.getProducts(`?category=${encodeURIComponent(catSlug)}&limit=10`).catch(() => null)
+          : null;
+        const sim = (simRes?.items ?? [])
+          .map(mapApiProduct)
+          .filter((p) => p.id !== product.id)
+          .slice(0, 8);
+        if (!cancelled) setSimilarProducts(sim);
+        const simIds = new Set(sim.map((p) => p.id));
+        const brand = product.brand;
+        const q = brand
+          ? `?brand=${encodeURIComponent(brand)}&limit=12`
+          : '?featured=true&limit=12';
+        const relRes = await api.getProducts(q);
+        const rel = relRes.items
+          .map(mapApiProduct)
+          .filter((p) => p.id !== product.id && !simIds.has(p.id))
+          .slice(0, 8);
+        if (!cancelled) setRelatedProducts(rel);
+      } catch {
+        if (!cancelled) {
+          setSimilarProducts([]);
+          setRelatedProducts([]);
+        }
+      }
+    };
+    load();
+    return () => { cancelled = true; };
+  }, [product?.id]);
+
+  // جدول مشخصات: specs محصول + صفات متغیر + اطلاعات پایه (با حذف تکراری‌ها)
+  const specRows = useMemo(() => {
+    if (!product) return [] as Array<{ name: string; value: string }>;
+    const seen = new Set<string>();
+    const rows: Array<{ name: string; value: string }> = [];
+    const push = (name?: string | null, value?: string | null) => {
+      const n = (name ?? '').trim();
+      const v = (value ?? '').trim();
+      if (!n || !v || seen.has(n)) return;
+      seen.add(n);
+      rows.push({ name: n, value: v });
+    };
+    (product.specs ?? []).forEach((item) => push(item?.name, item?.value));
+    (product.attributes ?? []).forEach((attr) => {
+      const v = Array.isArray(attr?.options) ? attr.options.map(String).join('، ') : '';
+      push(attr?.name, v);
+    });
+    push('برند', product.brand);
+    push('دسته‌بندی', product.category?.name);
+    push('کد محصول', product.sku);
+    if (product.weight) push('وزن', `${product.weight} کیلوگرم`);
+    return rows;
+  }, [product]);
 
   const onAddToCart = () => {
     if (!product) return;
@@ -102,6 +175,8 @@ export default function ProductDetailPage() {
 
   const inStock = product.stock > 0;
   const image = product.image ?? '/images/hero-mobile.jpg';
+  const fullDescription = (product.full_description || product.description || '').trim();
+  const isDescriptionLong = fullDescription.length > 180;
 
   return (
     <>
@@ -138,7 +213,35 @@ export default function ProductDetailPage() {
               <span className="text-xs text-gray-400">{product.rating} ({product.reviews_count.toLocaleString('fa-IR')} نظر)</span>
             </div>
 
-            <div className="mt-5 pt-5 border-t border-dashed border-gray-100">
+            {/* تب‌های پرش به جزئیات — بالای قیمت */}
+            <div className="flex items-center gap-2 mt-4">
+              <button
+                onClick={() => scrollToDetails('desc')}
+                aria-pressed={activeTab === 'desc'}
+                className={`flex items-center gap-1.5 text-[11px] font-black rounded-xl border px-3.5 py-2 transition-all ${
+                  activeTab === 'desc'
+                    ? 'bg-teal-600 text-white border-teal-600 shadow-lg shadow-teal-600/25'
+                    : 'bg-white text-teal-700 border-teal-200 hover:border-teal-400'
+                }`}
+              >
+                <FileText size={13} />
+                توضیحات
+              </button>
+              <button
+                onClick={() => scrollToDetails('specs')}
+                aria-pressed={activeTab === 'specs'}
+                className={`flex items-center gap-1.5 text-[11px] font-black rounded-xl border px-3.5 py-2 transition-all ${
+                  activeTab === 'specs'
+                    ? 'bg-teal-600 text-white border-teal-600 shadow-lg shadow-teal-600/25'
+                    : 'bg-white text-teal-700 border-teal-200 hover:border-teal-400'
+                }`}
+              >
+                <ListChecks size={13} />
+                مشخصات فنی
+              </button>
+            </div>
+
+            <div className="mt-4 pt-5 border-t border-dashed border-gray-100">
               {product.original_price && product.original_price > product.price && (
                 <p className="text-sm text-gray-400 line-through decoration-red-300">{formatPrice(product.original_price)} تومان</p>
               )}
@@ -196,14 +299,118 @@ export default function ProductDetailPage() {
           </div>
         </div>
 
-        {/* توضیحات */}
-        {(product as { description?: string | null }).description && (
-          <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-8 mt-6">
-            <h2 className="font-black text-gray-800 mb-3">توضیحات محصول</h2>
-            <p className="text-sm text-gray-600 leading-8 whitespace-pre-line">
-              {(product as { description?: string | null }).description}
-            </p>
+        {/* جزئیات محصول: تب‌های توضیحات / مشخصات */}
+        <div ref={detailsRef} className="bg-white rounded-3xl border border-gray-100 shadow-sm mt-6 overflow-hidden scroll-mt-28">
+          <div role="tablist" aria-label="جزئیات محصول" className="flex items-center gap-1 border-b border-gray-100 bg-gray-50/50 px-3 sm:px-4 pt-3">
+            <button
+              role="tab"
+              aria-selected={activeTab === 'desc'}
+              onClick={() => setActiveTab('desc')}
+              className={`flex items-center gap-2 text-xs sm:text-sm font-black px-4 sm:px-5 py-3 rounded-t-2xl border-b-2 -mb-px transition-all ${
+                activeTab === 'desc'
+                  ? 'text-teal-800 border-teal-600 bg-white'
+                  : 'text-gray-400 border-transparent hover:text-teal-700'
+              }`}
+            >
+              <FileText size={15} />
+              توضیحات محصول
+            </button>
+            <button
+              role="tab"
+              aria-selected={activeTab === 'specs'}
+              onClick={() => setActiveTab('specs')}
+              className={`flex items-center gap-2 text-xs sm:text-sm font-black px-4 sm:px-5 py-3 rounded-t-2xl border-b-2 -mb-px transition-all ${
+                activeTab === 'specs'
+                  ? 'text-teal-800 border-teal-600 bg-white'
+                  : 'text-gray-400 border-transparent hover:text-teal-700'
+              }`}
+            >
+              <ListChecks size={15} />
+              جدول مشخصات
+              {specRows.length > 0 && (
+                <span className="text-[9px] font-black bg-teal-100 text-teal-700 rounded-full px-1.5 py-0.5">{specRows.length.toLocaleString('fa-IR')}</span>
+              )}
+            </button>
           </div>
+
+          {activeTab === 'desc' ? (
+            <div className="p-6 sm:p-8">
+              {fullDescription ? (
+                <>
+                  <div className={descExpanded ? '' : 'relative max-h-44 overflow-hidden'}>
+                    <p className="text-sm text-gray-600 leading-8 whitespace-pre-line">{fullDescription}</p>
+                    {!descExpanded && (
+                      <div className="absolute bottom-0 inset-x-0 h-20 bg-gradient-to-t from-white via-white/80 to-transparent pointer-events-none" />
+                    )}
+                  </div>
+                  {isDescriptionLong && (
+                    <div className="flex justify-center mt-2">
+                      <button
+                        onClick={() => setDescExpanded((v) => !v)}
+                        aria-expanded={descExpanded}
+                        className="inline-flex items-center gap-2 text-xs font-black text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 hover:border-teal-300 rounded-full px-6 py-2.5 transition-all shadow-sm hover:shadow group"
+                      >
+                        {descExpanded ? (
+                          <>بستن و نمایش کمتر <ChevronUp size={15} className="group-hover:-translate-y-0.5 transition-transform" /></>
+                        ) : (
+                          <>مشاهده بیشتر <ChevronDown size={15} className="group-hover:translate-y-0.5 transition-transform" /></>
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="text-center py-8">
+                  <FileText size={34} className="mx-auto text-gray-200 mb-3" />
+                  <p className="text-sm text-gray-400">توضیحی برای این محصول ثبت نشده است.</p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="p-6 sm:p-8">
+              {specRows.length > 0 ? (
+                <div className="rounded-2xl overflow-hidden border border-teal-100 shadow-sm">
+                  <div className="flex items-center gap-2 bg-gradient-to-l from-teal-700 to-teal-600 text-white px-5 py-3">
+                    <Cpu size={16} />
+                    <h3 className="text-xs sm:text-sm font-black">جدول مشخصات فنی</h3>
+                  </div>
+                  <table className="w-full text-xs sm:text-sm">
+                    <tbody>
+                      {specRows.map((row, i) => (
+                        <tr key={`${row.name}-${i}`} className={i % 2 === 0 ? 'bg-white' : 'bg-teal-50/40'}>
+                          <th scope="row" className="text-right align-top py-3 px-4 sm:px-5 w-2/5 sm:w-1/3 font-bold text-teal-900 border-b border-teal-100/60">{row.name}</th>
+                          <td className="py-3 px-4 sm:px-5 text-gray-600 border-b border-teal-100/60 leading-7">{row.value}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="text-center py-8">
+                  <ListChecks size={34} className="mx-auto text-gray-200 mb-3" />
+                  <p className="text-sm text-gray-400">مشخصاتی برای این محصول ثبت نشده است.</p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* محصولات مشابه — زیر جزئیات */}
+        {similarProducts.length > 0 && (
+          <ProductCarousel
+            title="محصولات مشابه"
+            products={similarProducts}
+            bgColor="bg-gradient-to-br from-teal-50 via-white to-emerald-50 border border-teal-100"
+          />
+        )}
+
+        {/* محصولات مرتبط — زیر مشابه‌ها */}
+        {relatedProducts.length > 0 && (
+          <ProductCarousel
+            title="محصولات مرتبط"
+            products={relatedProducts}
+            bgColor="bg-gradient-to-br from-amber-50 via-white to-yellow-50 border border-amber-100"
+          />
         )}
       </div>
     </>
