@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import HeroSlider from '@/components/HeroSlider';
 import Categories from '@/components/Categories';
+import NotifTime from '@/components/NotifTime';
 import ProductCarousel from '@/components/ProductCarousel';
 import SpecialBanner from '@/components/SpecialBanner';
 import BrandSlider from '@/components/BrandSlider';
@@ -48,6 +49,7 @@ export default function HomePage() {
     <>
       <HeroSlider />
       <Categories />
+      <NotifTime />
 
       <ProductCarousel
         title="پیشنهادهای ویژه نوتیف"

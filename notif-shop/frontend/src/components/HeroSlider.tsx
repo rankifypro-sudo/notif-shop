@@ -3,11 +3,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Swiper, SwiperSlide } from 'swiper/react';
-import { Autoplay, Pagination, Navigation, EffectFade } from 'swiper/modules';
+import { Autoplay, Pagination, Navigation, EffectFlip } from 'swiper/modules';
 import 'swiper/css';
 import 'swiper/css/pagination';
 import 'swiper/css/navigation';
-import 'swiper/css/effect-fade';
+import 'swiper/css/effect-flip';
 import { heroSlides } from '@/data';
 import { api, type ApiBanner } from '@/lib/api';
 
@@ -104,8 +104,9 @@ export default function HeroSlider() {
         {/* Main Slider (Center) */}
         <div className={`flex-1 rounded-2xl overflow-hidden relative ${SLIDER_HEIGHT}`}>
           <Swiper
-            modules={[Autoplay, Pagination, Navigation, EffectFade]}
-            effect="fade"
+            modules={[Autoplay, Pagination, Navigation, EffectFlip]}
+            effect="flip"
+            flipEffect={{ slideShadows: true, limitRotation: true }}
             autoplay={{ delay: 4000, disableOnInteraction: false }}
             pagination={{ clickable: true }}
             navigation

@@ -44,3 +44,9 @@ def create_user_payload(validated: dict) -> User:
         is_active=validated.get("is_active", True),
         is_admin=validated.get("role", "customer") in {"super_admin", "admin"},
     )
+
+
+class FavoriteCreateSerializer(serializers.Serializer):
+    """ورودی افزودن علاقه‌مندی — product_id الزامی است."""
+
+    product_id = serializers.IntegerField(min_value=1)

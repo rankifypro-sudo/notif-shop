@@ -40,10 +40,17 @@ class ProductCollection(APIView):
         return [AllowAny()] if self.request.method == "GET" else [IsAdminRole()]
 
     def get(self, request):
+        from apps.common import site_settings
+        from apps.common.exceptions import BusinessRuleError  # noqa: F401  (سازگاری)
         page = max(1, _int_param(request, "page") or 1)
         limit = min(100, max(1, _int_param(request, "limit") or 12))
         featured_raw = request.query_params.get("featured")
         featured = None if featured_raw is None else featured_raw.lower() in ("1", "true", "yes")
+        is_admin = IsAdminRole().has_permission(request, None)
+
+        discounted_raw = (request.query_params.get("discounted") or "").lower()
+        only_discounted = discounted_raw in ("1", "true", "yes")
+        include_drafts = is_admin and (request.query_params.get("include_drafts") or "").lower() in ("1", "true", "yes")
 
         items, total, pages = services.list_products(
             page=page, limit=limit,
@@ -54,9 +61,12 @@ class ProductCollection(APIView):
             min_price=_int_param(request, "min_price"),
             max_price=_int_param(request, "max_price"),
             sort=request.query_params.get("sort") or "newest",
+            only_discounted=only_discounted,
+            include_drafts=include_drafts,
         )
+        context = {} if is_admin else {"global_discount": site_settings.get_active_global_discount()}
         return Response({
-            "items": ProductResponseSerializer(items, many=True).data,
+            "items": ProductResponseSerializer(items, many=True, context=context).data,
             "total": total, "page": page, "pages": pages,
         })
 
@@ -79,7 +89,11 @@ class ProductDetail(APIView):
         return int(identifier)
 
     def get(self, request, identifier: str):
-        return Response(ProductResponseSerializer(services.get_product(identifier)).data)
+        from apps.common import site_settings
+        is_admin = IsAdminRole().has_permission(request, None)
+        product = services.get_product(identifier, include_drafts=is_admin)
+        context = {} if is_admin else {"global_discount": site_settings.get_active_global_discount()}
+        return Response(ProductResponseSerializer(product, context=context).data)
 
     def put(self, request, identifier: str):
         serializer = ProductUpdateSerializer(data=request.data)

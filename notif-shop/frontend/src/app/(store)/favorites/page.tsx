@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Heart, Loader2, ArrowRight } from 'lucide-react';
-import { api, customerToken, mapApiProduct, type ApiProduct } from '@/lib/api';
+import { api, customerToken, clearCustomerToken, mapApiProduct, ApiError, type ApiProduct } from '@/lib/api';
 import { subscribeFavorites } from '@/lib/favorites';
 import ProductCard from '@/components/ProductCard';
 import Breadcrumb from '@/components/Breadcrumb';
@@ -24,7 +24,14 @@ export default function FavoritesPage() {
     const load = () => {
       api.getFavorites()
         .then((rows: ApiProduct[]) => { if (!cancelled) setItems(rows.map(mapApiProduct)); })
-        .catch(() => { if (!cancelled) setItems([]); })
+        .catch((err) => {
+          if (cancelled) return;
+          if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+            clearCustomerToken();
+            setLoggedIn(false);   // توکن نامعتبر/منقضی — پرامپت ورود نشان بده
+          }
+          setItems([]);
+        })
         .finally(() => { if (!cancelled) setLoading(false); });
     };
     load();

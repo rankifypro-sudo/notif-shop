@@ -5,6 +5,7 @@
 from django.urls import include, path, re_path
 
 from apps.common import views as common_views
+from apps.common import settings_views
 from apps.products.urls import categories_urlpatterns, product_urlpatterns
 from apps.products import views as product_views
 from apps.orders import views as order_views
@@ -18,6 +19,11 @@ urlpatterns = [
     # ریشه و سلامت سرویس
     path("", common_views.root, name="root"),
     path("health", common_views.health, name="health"),
+
+    # تنظیمات سایت (عمومی + ادمین)
+    path(f"{API_PREFIX}settings/public", settings_views.public_settings, name="settings-public"),
+    path(f"{API_PREFIX}settings/admin", settings_views.admin_settings, name="settings-admin"),
+    path(f"{API_PREFIX}settings/upload-image", settings_views.upload_setting_image, name="settings-upload-image"),
 
     # اپ‌های API نسخهٔ ۱
     path(f"{API_PREFIX}auth/", include("apps.auth.urls")),

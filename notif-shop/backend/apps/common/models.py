@@ -11,3 +11,16 @@ class TimeStampModel(models.Model):
 
     class Meta:
         abstract = True
+
+
+class SiteSetting(TimeStampModel):
+    """تنظیمات سایت — کلید → مقدار JSON (تماس با ما، پیامک، بنر درباره ما و …)."""
+
+    key = models.CharField(max_length=100, unique=True)
+    value = models.JSONField(default=dict)
+
+    class Meta:
+        db_table = "site_settings"
+
+    def __str__(self) -> str:
+        return self.key

@@ -1,0 +1,187 @@
+"""تنظیمات سایت (SiteSetting) — ذخیره‌سازی کلید/مقدار JSON در دیتابیس.
+
+- پنل مدیریت مقادیر را از طریق /api/v1/settings/admin می‌خواند/می‌نویسد.
+- فرانت استور از /api/v1/settings/public فقط کلیدهای غیرحساس را می‌گیرد.
+- کلیدهای secret (مثل SMSIR_API_KEY) هرگز در پاسخ public حاضر نمی‌شوند.
+- اولویت خواندن: مقدار دیتابیس → fallback به متغیر محیطی (.env).
+"""
+import logging
+import os
+
+logger = logging.getLogger("site_settings")
+
+# کلیدهایی که در پاسخ عمومی (بدون احراز) افشا می‌شوند
+PUBLIC_KEYS = (
+    "contact_image",
+    "contact_phone",
+    "contact_email",
+    "contact_address",
+    "contact_hours",
+    "contact_map_link",
+    "contact_map_embed",
+    "about_banner_image",
+    "about_banner_title",
+    "about_banner_subtitle",
+    "sms_enabled",
+    "site_logo",
+    "global_discount_percent",
+    "global_discount_enabled",
+    "global_discount_start",
+    "global_discount_end",
+    "notif_time_enabled",
+    "notif_time_title",
+    "notif_time_end",
+)
+
+# کلیدهای مجاز برای نوشتن از ادمین (سواستفاده از کلید دلخواه ممکن نیست)
+WRITABLE_KEYS = tuple(k for k in PUBLIC_KEYS if k != "sms_enabled") + (
+    "sms_driver",
+    "smsir_api_key",
+    "smsir_line_number",
+    "smsir_template_id",
+    "online_payment_enabled",
+    "cod_payment_enabled",
+    "card_payment_enabled",
+)
+
+# کلیدهای محرمانه — فقط برای ادمین برگردانده می‌شود
+SECRET_KEYS = ("smsir_api_key",)
+
+DEFAULTS = {
+    "sms_driver": "console",
+    "sms_enabled": False,
+    "online_payment_enabled": True,
+    "cod_payment_enabled": True,
+    "card_payment_enabled": True,
+    "site_logo": "",
+    "global_discount_percent": 0,
+    "global_discount_enabled": False,
+    "global_discount_start": "",
+    "global_discount_end": "",
+    "notif_time_enabled": False,
+    "notif_time_title": "نوتیف تایم",
+    "notif_time_end": "",
+}
+
+
+def get_setting(key: str, default=None):
+    """مقدار دیتابیس را برمی‌گرداند؛ در صورت نبود/خطا → default (یا مقدار منطقی پیش‌فرض)."""
+    from apps.common.models import SiteSetting  # import تأخیری — اجتناب از import گرده‌ای هنگام load پروژه
+    try:
+        row = SiteSetting.objects.filter(key=key).first()
+    except Exception as exc:  # جدول هنوز ساخته نشده (migration) یا DB در دسترس نیست
+        logger.debug("site setting %s unavailable: %s", key, exc)
+        return DEFAULTS.get(key, default)
+    if row is None:
+        return DEFAULTS.get(key, default)
+    return row.value
+
+
+def get_str(key: str, default: str = "") -> str:
+    value = get_setting(key, DEFAULTS.get(key, default))
+    if value is None:
+        return default
+    return str(value).strip() or default
+
+
+def get_bool(key: str, default: bool = False) -> bool:
+    value = get_setting(key, DEFAULTS.get(key, default))
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in ("1", "true", "yes", "on")
+
+
+def get_int(key: str, default: int = 0) -> int:
+    try:
+        return int(str(get_setting(key, default)).strip())
+    except (TypeError, ValueError):
+        return default
+
+
+def env_or_setting(key: str, env_name: str, default: str = "") -> str:
+    """اولویت با دیتابیس؛ اگر خالی بود متغیر محیطی."""
+    db_value = get_str(key, "")
+    if db_value:
+        return db_value
+    return os.environ.get(env_name, default).strip()
+
+
+def _today_iso() -> str:
+    from django.utils import timezone
+    return timezone.localdate().isoformat()
+
+
+def get_active_global_discount() -> int:
+    """درصد تخفیف کلی فعال را برمی‌گرداند؛ اگر غیرفعال/خارج از بازه/نامعتبر → 0."""
+    if not get_bool("global_discount_enabled", False):
+        return 0
+    try:
+        pct = int(str(get_setting("global_discount_percent", 0)).strip() or 0)
+    except (TypeError, ValueError):
+        return 0
+    if not (1 <= pct <= 100):
+        return 0
+    today = _today_iso()
+    start = get_str("global_discount_start", "")
+    end = get_str("global_discount_end", "")
+    if start and today < start:
+        return 0
+    if end and today > end:
+        return 0
+    return pct
+
+
+def notif_time_status() -> dict:
+    """وضعیت بخش «نوتیف تایم» برای استورفرانت."""
+    enabled = get_bool("notif_time_enabled", False)
+    end = get_str("notif_time_end", "")
+    title = get_str("notif_time_title", "نوتیف تایم") or "نوتیف تایم"
+    active = enabled
+    if enabled and end:
+        from django.utils import timezone
+        from datetime import datetime
+        try:
+            end_dt = datetime.fromisoformat(end)
+            if timezone.is_naive(end_dt):
+                end_dt = timezone.make_aware(end_dt)
+            active = timezone.now() < end_dt
+        except ValueError:
+            active = True  # فرمت آزاد — فقط نمایشی
+    return {"enabled": enabled, "active": active, "title": title, "end": end}
+
+
+def effective_sms_driver() -> str:
+    driver = env_or_setting("sms_driver", "SMS_DRIVER", "console").lower()
+    return driver if driver in ("console", "smsir", "kavenegar") else "console"
+
+
+def effective_smsir_config() -> dict:
+    return {
+        "api_key": env_or_setting("smsir_api_key", "SMSIR_API_KEY", ""),
+        "line_number": env_or_setting("smsir_line_number", "SMSIR_LINE_NUMBER", ""),
+        "template_id": env_or_setting("smsir_template_id", "SMSIR_TEMPLATE_ID", ""),
+    }
+
+
+def public_settings() -> dict:
+    return {key: get_setting(key, DEFAULTS.get(key)) for key in PUBLIC_KEYS}
+
+
+def admin_settings() -> dict:
+    data = {key: get_setting(key, DEFAULTS.get(key)) for key in WRITABLE_KEYS}
+    # sms_enabled عملاً = «درایور واقعی پیکربندی شده»
+    data["sms_enabled"] = effective_sms_driver() == "smsir" and bool(effective_smsir_config()["api_key"])
+    return data
+
+
+def save_settings(payload: dict) -> dict:
+    """فقط کلیدهای WRITABLE_KEYS ذخیره می‌شوند."""
+    from apps.common.models import SiteSetting
+
+    saved = []
+    for key, value in payload.items():
+        if key not in WRITABLE_KEYS:
+            continue
+        SiteSetting.objects.update_or_create(key=key, defaults={"value": value})
+        saved.append(key)
+    return {"saved": saved}

@@ -47,7 +47,8 @@ def _hash_code(phone: str, code: str) -> str:
 
 
 def sms_is_console() -> bool:
-    return os.environ.get("SMS_DRIVER", "console").strip().lower() in ("", "console")
+    from apps.common import site_settings
+    return site_settings.effective_sms_driver() in ("", "console")
 
 
 def request_otp(phone: str, purpose: str = "login") -> dict:

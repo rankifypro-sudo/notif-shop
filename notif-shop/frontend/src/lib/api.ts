@@ -11,6 +11,11 @@ import type { Product as FrontendProduct, BlogPost as FrontendBlogPost } from '@
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? '/api/v1';
 
 // ─── انواع (همگام با اسکیماهای بک‌اند) ───
+export interface ApiProductSpec {
+  name: string;
+  value: string;
+}
+
 export interface ApiCategory {
   id: number;
   name: string;
@@ -28,6 +33,7 @@ export interface ApiProduct {
   discount?: number | null;
   stock: number;
   badge?: string | null;
+  status?: 'draft' | 'published' | string;
   rating: number;
   reviews_count: number;
   brand?: string | null;
@@ -37,6 +43,11 @@ export interface ApiProduct {
   is_new: boolean;
   category?: ApiCategory | null;
   description?: string | null;
+  full_description?: string | null;
+  specs?: ApiProductSpec[] | null;
+  sku?: string | null;
+  weight?: number | null;
+  attributes?: Array<{ id: number; name: string; options: unknown[] }> | null;
 }
 
 export interface PaginatedProducts {
@@ -141,6 +152,39 @@ export class ApiError extends Error {
 function adminToken(): string | null {
   if (typeof window === 'undefined') return null;
   return localStorage.getItem('admin_token');
+}
+
+// ─── تنظیمات سایت ───
+export interface SiteSettingsPublic {
+  contact_image?: string | null;
+  contact_phone?: string | null;
+  contact_email?: string | null;
+  contact_address?: string | null;
+  contact_hours?: string | null;
+  contact_map_link?: string | null;
+  contact_map_embed?: string | null;
+  about_banner_image?: string | null;
+  about_banner_title?: string | null;
+  about_banner_subtitle?: string | null;
+  sms_enabled?: boolean;
+  site_logo?: string | null;
+  global_discount_percent?: number | string | null;
+  global_discount_enabled?: boolean;
+  global_discount_start?: string | null;
+  global_discount_end?: string | null;
+  notif_time_enabled?: boolean;
+  notif_time_title?: string | null;
+  notif_time_end?: string | null;
+}
+
+export interface SiteSettingsAdmin extends SiteSettingsPublic {
+  sms_driver?: string | null;
+  smsir_api_key?: string | null;
+  smsir_line_number?: string | null;
+  smsir_template_id?: string | null;
+  online_payment_enabled?: boolean;
+  cod_payment_enabled?: boolean;
+  card_payment_enabled?: boolean;
 }
 
 // ─── توکن حساب مشتری (جدا از توکن پنل ادمین) ───
@@ -285,6 +329,12 @@ export const api = {
   // عمومی
   getProducts: (params = '') => apiFetch<PaginatedProducts>(`/products${params}`),
   getProduct: (idOrSlug: string) => apiFetch<ApiProduct>(`/products/${idOrSlug}`),
+  createProduct: (payload: Record<string, unknown>) =>
+    apiFetch<ApiProduct>('/products', { method: 'POST', body: JSON.stringify(payload) }),
+  updateProduct: (id: number, payload: Record<string, unknown>) =>
+    apiFetch<ApiProduct>(`/products/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteProduct: (id: number) =>
+    apiFetch<{ message: string }>(`/products/${id}`, { method: 'DELETE' }),
   getCategories: () => apiFetch<ApiCategory[]>('/categories'),
   getActiveBanners: (placement = 'hero') =>
     apiFetch<ApiBanner[]>(`/banners/active?placement=${encodeURIComponent(placement)}`, {}, 'none'),
@@ -369,6 +419,13 @@ export const api = {
   toggleBanner: (id: number) => apiFetch<ApiBanner>(`/banners/${id}/toggle`, { method: 'PATCH' }),
   deleteBanner: (id: number) => apiFetch(`/banners/${id}`, { method: 'DELETE' }),
 
+  // تنظیمات سایت (عمومی)
+  getPublicSettings: () => apiFetch<SiteSettingsPublic>('/settings/public', {}, 'none'),
+  // تنظیمات سایت (ادمین)
+  getAdminSettings: () => apiFetch<SiteSettingsAdmin>('/settings/admin'),
+  saveAdminSettings: (p: Partial<SiteSettingsAdmin>) =>
+    apiFetch<{ message: string; settings: SiteSettingsAdmin }>('/settings/admin', { method: 'PUT', body: JSON.stringify(p) }),
+
   // پروموشن‌ها (مدیریت)
   getPromos: () => apiFetch<ApiPromo[]>('/promos'),
   getActivePromos: () => apiFetch<ApiPromo[]>('/promos/active', {}, 'none'),
@@ -449,12 +506,27 @@ export function mapApiBlogPost(p: ApiBlogPost): FrontendBlogPost {
 }
 
 
-// آپلود تصویر (بنر/محصول) — FormData؛ توکن ادمین از localStorage
-export async function uploadImage(file: File, kind: 'products' | 'banners'): Promise<string> {
+// آپلود تصویر (بنر/محصول/تنظیمات) — FormData؛ توکن ادمین از localStorage
+export async function uploadGallery(files: File[]): Promise<string[]> {
+  const fd = new FormData();
+  files.forEach((f) => fd.append('files', f));
+  const token = adminToken();
+  const res = await fetch(`${API_BASE}/products/upload/gallery`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: fd,
+  });
+  if (!res.ok) throw new ApiError(res.status, 'آپلود گالری ناموفق بود');
+  const data = await res.json();
+  return (data.urls ?? []) as string[];
+}
+
+export async function uploadImage(file: File, kind: 'products' | 'banners' | 'settings'): Promise<string> {
   const fd = new FormData();
   fd.append('file', file);
   const token = adminToken();
-  const res = await fetch(`${API_BASE}/${kind}/upload/image`, {
+  const url = kind === 'settings' ? `${API_BASE}/settings/upload-image` : `${API_BASE}/${kind}/upload/image`;
+  const res = await fetch(url, {
     method: 'POST',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     body: fd,

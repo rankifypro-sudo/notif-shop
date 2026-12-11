@@ -1,7 +1,9 @@
 "use client";
 
+import { useEffect, useState } from 'react';
 import { ShieldCheck, Truck, Award, Users, Target, Heart, Bell } from 'lucide-react';
 import Breadcrumb from '@/components/Breadcrumb';
+import { api, type SiteSettingsPublic } from '@/lib/api';
 
 const stats = [
   { number: '۱۲,۰۰۰+', label: 'مشتری راضی', icon: Users },
@@ -25,23 +27,45 @@ const teamMembers = [
 ];
 
 export default function AboutPage() {
+  const [settings, setSettings] = useState<SiteSettingsPublic | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.getPublicSettings()
+      .then((s) => { if (!cancelled) setSettings(s); })
+      .catch(() => { /* ظاهر پیش‌فرض باقی می‌ماند */ });
+    return () => { cancelled = true; };
+  }, []);
+
+  const bannerImage = settings?.about_banner_image?.trim() || '';
+  const bannerTitle = settings?.about_banner_title?.trim() || 'درباره نوتیف';
+  const bannerSubtitle = settings?.about_banner_subtitle?.trim()
+    || 'نوتیف، فروشگاه تخصصی موبایل و لوازم جانبی در رشت، با هدف ارائه بهترین محصولات با ضمانت اصالت و قیمت منصفانه تأسیس شده است. ما باور داریم هر کسی حق داره بهترین تکنولوژی رو در دسترس داشته باشه.';
+
   return (
     <>
       <Breadcrumb items={[{ label: 'درباره ما' }]} />
     <div className="max-w-7xl mx-auto px-4 py-8">
       {/* Hero */}
       <div className="relative bg-gradient-to-br from-teal-700 via-teal-600 to-teal-800 rounded-3xl p-8 sm:p-14 mb-10 overflow-hidden">
-        <div className="absolute inset-0 opacity-10">
-          <div className="absolute top-0 right-0 w-72 h-72 bg-white rounded-full blur-3xl" />
-          <div className="absolute bottom-0 left-0 w-96 h-96 bg-teal-300 rounded-full blur-3xl" />
-        </div>
+        {bannerImage ? (
+          <>
+            <img src={bannerImage} alt={bannerTitle} className="absolute inset-0 w-full h-full object-cover" />
+            <div className="absolute inset-0 bg-gradient-to-l from-teal-900/80 via-teal-800/55 to-teal-900/25" />
+          </>
+        ) : (
+          <div className="absolute inset-0 opacity-10">
+            <div className="absolute top-0 right-0 w-72 h-72 bg-white rounded-full blur-3xl" />
+            <div className="absolute bottom-0 left-0 w-96 h-96 bg-teal-300 rounded-full blur-3xl" />
+          </div>
+        )}
         <div className="relative z-10 text-center max-w-2xl mx-auto">
           <div className="w-16 h-16 bg-white/15 backdrop-blur-sm rounded-2xl flex items-center justify-center mx-auto mb-5 border border-white/20">
             <Bell size={32} className="text-white" />
           </div>
-          <h1 className="text-3xl sm:text-4xl font-black text-white mb-4">درباره نوتیف</h1>
-          <p className="text-teal-100 text-sm sm:text-base leading-8">
-            نوتیف، فروشگاه تخصصی موبایل و لوازم جانبی در رشت، با هدف ارائه بهترین محصولات با ضمانت اصالت و قیمت منصفانه تأسیس شده است. ما باور داریم هر کسی حق داره بهترین تکنولوژی رو در دسترس داشته باشه.
+          <h1 className="text-3xl sm:text-4xl font-black text-white mb-4 drop-shadow">{bannerTitle}</h1>
+          <p className="text-teal-50/95 text-sm sm:text-base leading-8 drop-shadow">
+            {bannerSubtitle}
           </p>
         </div>
       </div>
