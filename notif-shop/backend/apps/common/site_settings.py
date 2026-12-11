@@ -40,6 +40,22 @@ PUBLIC_KEYS = (
 )
 
 # کلیدهای مجاز برای نوشتن از ادمین (سواستفاده از کلید دلخواه ممکن نیست)
+NOTIFBOT_WRITABLE_KEYS = (
+    "notifbot_enabled", "notifbot_bot_name", "notifbot_title", "notifbot_subtitle",
+    "notifbot_color", "notifbot_welcome", "notifbot_icon",
+    "notifbot_position", "notifbot_offset_x", "notifbot_offset_y",
+    "notifbot_hide_mobile", "notifbot_exclude", "notifbot_tip_enabled",
+    "notifbot_store_name", "notifbot_address", "notifbot_phone", "notifbot_whatsapp", "notifbot_map_url",
+    "notifbot_hours_text", "notifbot_extra_rules", "notifbot_kb_manual",
+    "notifbot_include_products", "notifbot_include_blog",
+    "notifbot_llm_enabled", "notifbot_api_key", "notifbot_base_url", "notifbot_model",
+    "notifbot_temperature", "notifbot_daily_cap",
+    "notifbot_live_enabled", "notifbot_tg_token", "notifbot_tg_admins", "notifbot_tg_secret",
+    "notifbot_live_mode", "notifbot_live_auto_min", "notifbot_live_offline_msg",
+    "notifbot_log_enabled", "notifbot_log_days", "notifbot_rate_per_min",
+    "notifbot_booking",
+)
+
 WRITABLE_KEYS = tuple(k for k in PUBLIC_KEYS if k != "sms_enabled") + (
     "sms_driver",
     "smsir_api_key",
@@ -58,10 +74,11 @@ WRITABLE_KEYS = tuple(k for k in PUBLIC_KEYS if k != "sms_enabled") + (
     "sep_environment",
     "torobpay_token",
     "torobpay_sheba",
-)
+) + NOTIFBOT_WRITABLE_KEYS
 
 # کلیدهای محرمانه — فقط برای ادمین برگردانده می‌شود
-SECRET_KEYS = ("smsir_api_key", "sep_terminal_id", "torobpay_token", "torobpay_sheba")
+SECRET_KEYS = ("smsir_api_key", "sep_terminal_id", "torobpay_token", "torobpay_sheba",
+               "notifbot_api_key", "notifbot_tg_token", "notifbot_tg_secret")
 
 DEFAULTS = {
     "sms_driver": "console",
@@ -87,6 +104,45 @@ DEFAULTS = {
     "notif_time_enabled": False,
     "notif_time_title": "نوتیف تایم",
     "notif_time_end": "",
+    "notifbot_enabled": True,
+    "notifbot_bot_name": "نوتیف بات",
+    "notifbot_title": "نوتیف بات",
+    "notifbot_subtitle": "دستیار هوشمند فروشگاه نوتیف",
+    "notifbot_color": "#008B72",
+    "notifbot_welcome": "سلام 💜 من «نوتیف بات» هستم، دستیار هوشمند فروشگاه نوتیف. می‌تونم دربارهٔ محصولات، لوازم جانبی و مقالات سایت راهنماییت کنم، وقت خالی نشونت بدم و برات نوبت ثبت کنم.",
+    "notifbot_icon": "bot",
+    "notifbot_position": "right",
+    "notifbot_offset_x": 22,
+    "notifbot_offset_y": 22,
+    "notifbot_hide_mobile": False,
+    "notifbot_exclude": "",
+    "notifbot_tip_enabled": True,
+    "notifbot_store_name": "فروشگاه نوتیف",
+    "notifbot_address": "رشت – حمیدیان – خیابان جمهوری – نبش کوچه ایثار – پلاک ۲۳ – طبقه همکف",
+    "notifbot_phone": "0902748429",
+    "notifbot_whatsapp": "",
+    "notifbot_map_url": "",
+    "notifbot_hours_text": "شنبه تا چهارشنبه ۹ تا ۲۱، پنجشنبه ۹ تا ۱۸",
+    "notifbot_extra_rules": "",
+    "notifbot_kb_manual": "",
+    "notifbot_include_products": True,
+    "notifbot_include_blog": True,
+    "notifbot_llm_enabled": True,
+    "notifbot_api_key": "",
+    "notifbot_base_url": "https://api.openai.com/v1",
+    "notifbot_model": "gpt-4o-mini",
+    "notifbot_temperature": 0.3,
+    "notifbot_daily_cap": 1500,
+    "notifbot_live_enabled": False,
+    "notifbot_tg_token": "",
+    "notifbot_tg_admins": "",
+    "notifbot_tg_secret": "",
+    "notifbot_live_mode": "auto",
+    "notifbot_live_auto_min": 20,
+    "notifbot_live_offline_msg": "الان ادمین آنلاین نیست؛ پیامت ثبت می‌شه و به‌محض برگشتن همین‌جا جوابت رو می‌گیری. اگه فوریه با فروشگاه تماس بگیر.",
+    "notifbot_log_enabled": True,
+    "notifbot_log_days": 90,
+    "notifbot_rate_per_min": 30,
 }
 
 

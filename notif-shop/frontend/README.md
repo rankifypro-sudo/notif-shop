@@ -56,7 +56,7 @@ frontend/
     │           ├── products/          #   /admin/products و /admin/products/new
     │           ├── blog/              #   /admin/blog، /admin/blog/new، /admin/blog/edit/[id]
     │           └── ...                #   orders, banners, promos, analytics, crm, users, settings
-    ├── components/                    # کامپوننت‌های فروشگاه (client components) — شامل ChatWidget (چت دوتبٔ «دستیار هوشمند» + «پشتیبان آنلاین» بله) و ProductCarousel
+    ├── components/                    # کامپوننت‌های فروشگاه (client components) — شامل NotifBot (لودر ویجت «نوتیف بات») و ProductCarousel
     ├── dashboard/
     │   ├── components/                # Sidebar، DashHeader، ClassicEditor
     │   └── blogStore.ts               # استور مشترک نوشته‌های بلاگ (دموی سمت کلاینت)
@@ -64,14 +64,14 @@ frontend/
     └── utils/                         # توابع کمکی
 ```
 
-## 💬 چت سایت نوتیف (ChatWidget)
-در همهٔ صفحات فروشگاه دکمهٔ شناور چت دیده می‌شود. دو تب دارد:
+## 💜 نوتیف بات (جایگزین کامل چت قبلی)
+ویجت هوشمند «نوتیف بات» در همهٔ صفحات فروشگاه (غیراز مسیرهای «عدم نمایش») دکمهٔ شناور می‌سازد؛ همان ویجت «دکتریار» با برند نوتیف و تایمینگ جدید.
 
-1. **دستیار هوشمند** — پاسخ بلادرنگ از GapGPT (از طریق سرور؛ کلید هرگز سمت مرورگر نیست).
-2. **پشتیبان آنلاین** — پیام مستقیماً به چت بلهٔ پشتیبانی می‌رود؛ پاسخ پشتیبان با ری‌پلای در بله، در همین‌جا نمایش داده می‌شود (رفرش خودکار هر ۴ ثانیه).
-
-نشست چت در `localStorage.notif_chat_session_v1` و نام/شماره تماس کاربر در `localStorage.notif_chat_identity_v1` نگه‌داری می‌شود.
-بدون پیکربندی سرور (`GAPGPT_API_KEY` / `BALE_BOT_TOKEN`)، ویجت با پیام fallback/آفلاین کار می‌کند اما باز هم کار می‌کند.
+- سورس ویجت: `public/notifbot/widget.js` (Shadow DOM، بدون وابستگی) — فقط برند/متون/آیکون‌ها برای نوتیف سازگار شده‌اند.
+- لودر: `src/components/NotifBot.tsx` — پیکربندی را از `GET /api/v1/notifbot/config` می‌گیرد (رنگ، آیکون، موقعیت، آفست، «عدم نمایش در صفحات»، فلگ رزرو/گفتگوی زنده) و اسکریپت را یک‌بار تزریق می‌کند؛ روی موبایل دکمه بالای منوی پایین شناور می‌نشیند.
+- هوش: موتور قوانین + RAG روی دانش محصولات/بلاگ (`POST /api/v1/notifbot/chat`)؛ بدون کلید LLM هم کار می‌کند (پاسخ‌های «اطلاعات سایت»).
+- قابلیت‌ها: رزرو نوبت آنلاین (شنبه–چهارشنبه ۹–۲۱، پنجشنبه ۹–۱۸)، لغو با کد پیگیری NB-، سرنخ/تماس مجدد، گفتگوی زنده با ادمین از طریق تلگرام (در صورت پیکربندی توکن ربات توسط ادمین).
+- ظاهر ویجت (رنگ/آیکون/لوگو) از پنل مدیریت → تنظیمات → تب «نوتیف بات» قابل تغییر است (۱۶ آیکون آماده + پیش‌نمایش زنده).
 
 ## 🔐 پنل مدیریت
 
@@ -112,8 +112,8 @@ frontend/
 | حساب مشتری — سفارش‌های من + لغو | `GET /orders/mine`، `POST /orders/mine/{id}/cancel` |
 | سبد خرید — محصولات مشابه/مرتبط | `GET /products?category={slug}` / `GET /products?brand={brand}` (خالی → `?featured=true`) |
 | سبد خرید — کد تخفیف | `POST /promos/codes/validate` (اعمال/حذف؛ ارسال `discount_code` در `POST /orders`) |
-| چت — دستیار هوشمند | `POST /crm/chat/ai` |
-| چت — پشتیبان آنلاین (بله) | `POST /crm/chat/support` + `GET /crm/chat/messages` (رفرش ۴ ثانیه‌ای) |
+| نوتیف بات — پیکربندی/گفتگو | `GET /api/v1/notifbot/config`، `POST /api/v1/notifbot/chat`، `POST /api/v1/notifbot/feedback` |
+| نوتیف بات — گفتگوی زنده | `POST /api/v1/notifbot/live/start`، `POST /api/v1/notifbot/live/send`، `GET /api/v1/notifbot/live/poll` |
 | پنل مدیریت — کدهای تخفیف | `GET/POST /promos/codes`، `PUT/DELETE /promos/codes/{id}`، `PATCH /promos/codes/{id}/toggle` (در `/admin/promos`) |
 
 همهٔ فراخوانی‌ها در صورت در دسترس نبودن API به دادهٔ محلی fallback می‌کنند تا سایت همیشه بالا بماند.

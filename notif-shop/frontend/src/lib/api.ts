@@ -183,7 +183,51 @@ export interface SiteSettingsPublic {
   torobpay_enabled?: boolean;
 }
 
-export interface SiteSettingsAdmin extends SiteSettingsPublic {
+// ─── نوتیف بات ───
+export interface NotifbotSettings {
+  notifbot_enabled?: boolean;
+  notifbot_bot_name?: string | null;
+  notifbot_title?: string | null;
+  notifbot_subtitle?: string | null;
+  notifbot_color?: string | null;
+  notifbot_welcome?: string | null;
+  notifbot_icon?: string | null;
+  notifbot_position?: string | null;
+  notifbot_offset_x?: number | string | null;
+  notifbot_offset_y?: number | string | null;
+  notifbot_hide_mobile?: boolean;
+  notifbot_exclude?: string | null;
+  notifbot_tip_enabled?: boolean;
+  notifbot_phone?: string | null;
+  notifbot_whatsapp?: string | null;
+  notifbot_store_name?: string | null;
+  notifbot_address?: string | null;
+  notifbot_hours_text?: string | null;
+  notifbot_map_url?: string | null;
+  notifbot_extra_rules?: string | null;
+  notifbot_kb_manual?: string | null;
+  notifbot_include_products?: boolean;
+  notifbot_include_blog?: boolean;
+  notifbot_llm_enabled?: boolean;
+  notifbot_api_key?: string | null;
+  notifbot_base_url?: string | null;
+  notifbot_model?: string | null;
+  notifbot_temperature?: number | string | null;
+  notifbot_daily_cap?: number | string | null;
+  notifbot_live_enabled?: boolean;
+  notifbot_tg_token?: string | null;
+  notifbot_tg_admins?: string | null;
+  notifbot_tg_secret?: string | null;
+  notifbot_live_mode?: string | null;
+  notifbot_live_auto_min?: number | string | null;
+  notifbot_live_offline_msg?: string | null;
+  notifbot_log_enabled?: boolean;
+  notifbot_log_days?: number | string | null;
+  notifbot_rate_per_min?: number | string | null;
+  notifbot_booking?: string | null;
+}
+
+export interface SiteSettingsAdmin extends SiteSettingsPublic, NotifbotSettings {
   sms_driver?: string | null;
   smsir_api_key?: string | null;
   smsir_line_number?: string | null;
@@ -237,25 +281,6 @@ export async function apiFetch<T>(
     throw new ApiError(res.status, detail);
   }
   return res.json() as Promise<T>;
-}
-
-export interface ChatMessageItem {
-  id: number;
-  sender: 'user' | 'ai' | 'support';
-  text: string;
-  created_at?: string | null;
-}
-
-export interface ChatResponse {
-  reply: string;
-  source: 'ai' | 'fallback';
-  messages: ChatMessageItem[];
-}
-
-export interface SupportResponse {
-  message: string;
-  support_online: boolean;
-  messages: ChatMessageItem[];
 }
 
 export interface AdminDiscountCode {
@@ -398,15 +423,6 @@ export const api = {
     customerFetch<{ message: string; product_id: number; favorited: boolean }>(`/users/favorites/${productId}`, {
       method: 'DELETE',
     }),
-
-  // چت سایت (عمومی)
-  sendAiChat: (sessionKey: string, message: string) =>
-    apiFetch<ChatResponse>('/crm/chat/ai', { method: 'POST', body: JSON.stringify({ session_key: sessionKey, message }) }, 'none'),
-  sendSupportChat: (sessionKey: string, message: string, name: string, phone: string) =>
-    apiFetch<SupportResponse>('/crm/chat/support', { method: 'POST', body: JSON.stringify({ session_key: sessionKey, message, name, phone }) }, 'none'),
-  getChatMessages: (sessionKey: string, channel: 'ai' | 'support') =>
-    apiFetch<{ messages: ChatMessageItem[]; support_online: boolean }>(
-      `/crm/chat/messages?session_key=${encodeURIComponent(sessionKey)}&channel=${channel}`, {}, 'none'),
 
   // کد تخفیف
   validateDiscount: (code: string, total: number) =>

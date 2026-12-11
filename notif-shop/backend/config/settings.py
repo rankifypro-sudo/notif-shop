@@ -134,6 +134,7 @@ INSTALLED_APPS = [
     "apps.crm",
     "apps.dashboard",
     "apps.seo",
+    "apps.notifbot",
 ]
 
 # ─── CORS ───

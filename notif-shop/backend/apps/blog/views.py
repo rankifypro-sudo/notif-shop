@@ -34,7 +34,10 @@ def blog_posts(request):
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def get_post_by_slug(request, slug: str):
-    return Response(BlogPostSerializer(services.get_post_by_slug(slug, count_view=True)).data)
+    # شمارش بازدید فقط وقتی که کلاینت صریحاً درخواست کند (مثلاً خودِ صفحهٔ مقاله)؛
+    # متادیتای سرور و اسکرین‌شات‌ها با ?count_view=0 شمارش نمی‌کنند.
+    count = request.query_params.get("count_view", "1") != "0"
+    return Response(BlogPostSerializer(services.get_post_by_slug(slug, count_view=count)).data)
 
 
 @api_view(["GET"])

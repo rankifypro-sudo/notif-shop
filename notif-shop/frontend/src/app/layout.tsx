@@ -4,7 +4,10 @@ import './globals.css';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://notif-shop.ir'),
-  title: 'نوتیف | فروشگاه تخصصی موبایل و لوازم جانبی در رشت',
+  title: {
+    default: 'نوتیف | فروشگاه تخصصی موبایل و لوازم جانبی در رشت',
+    template: '%s | نوتیف',
+  },
   description:
     'فروشگاه نوتیف - خرید گوشی موبایل، هندزفری، قاب، پاوربانک، شارژر و لوازم جانبی اورجینال با ضمانت اصالت و بهترین قیمت در رشت. ارسال سریع و رایگان.',
   keywords:
@@ -47,7 +50,6 @@ export const viewport: Viewport = {
   themeColor: '#008B72',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
 };
 
 const localBusinessJsonLd = {

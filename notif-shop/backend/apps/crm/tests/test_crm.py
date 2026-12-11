@@ -33,37 +33,3 @@ def test_customer_not_found(client, seed, admin_headers):
 
 def test_crm_requires_admin(client, seed):
     assert client.get("/api/v1/crm/customers").status_code == 403
-
-
-# ─── چت سایت ───────────────────────────────────────────────
-def test_chat_ai_fallback_without_gapgpt_key(client, seed, monkeypatch):
-    monkeypatch.delenv("GAPGPT_API_KEY", raising=False)
-    resp = client.post("/api/v1/crm/chat/ai", {
-        "session_key": "testsession-abc-1234567890",
-        "message": "موجودی دارید؟",
-    }, format="json")
-    assert resp.status_code == 200, resp.content
-    body = resp.json()
-    assert body["source"] == "fallback"
-    assert body["reply"]
-    assert [m["sender"] for m in body["messages"]] == ["user", "ai"]
-
-
-def test_chat_support_sends_to_console_without_bale(client, seed):
-    resp = client.post("/api/v1/crm/chat/support", {
-        "session_key": "testsession-abc-1234567891",
-        "message": "سلام، سفارشم کجاست؟",
-        "name": "تست",
-        "phone": "09120000000",
-    }, format="json")
-    assert resp.status_code == 200, resp.content
-    body = resp.json()
-    assert body["support_online"] is False
-    assert body["messages"][0]["sender"] == "user"
-
-
-def test_chat_rejects_invalid_session_key(client, seed):
-    resp = client.post("/api/v1/crm/chat/ai", {"session_key": "bad key!!", "message": "سلام"}, format="json")
-    assert resp.status_code == 400
-    resp = client.post("/api/v1/crm/chat/messages", {}, format="json")
-    assert resp.status_code in (400, 405)  # GET endpoint; POST مجاز نیست

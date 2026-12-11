@@ -3,7 +3,7 @@ import TopBar from '@/components/TopBar';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import MobileNav from '@/components/MobileNav';
-import ChatWidget from '@/components/ChatWidget';
+import NotifBot from '@/components/NotifBot';
 
 // Store chrome (announcement bar + header + footer + mobile nav),
 // shared by every public storefront page.
@@ -19,7 +19,7 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
       {children}
       <Footer />
       <MobileNav />
-      <ChatWidget />
+      <NotifBot />
     </div>
   );
 }
