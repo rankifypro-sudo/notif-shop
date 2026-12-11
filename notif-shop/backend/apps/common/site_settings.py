@@ -24,6 +24,12 @@ PUBLIC_KEYS = (
     "about_banner_subtitle",
     "sms_enabled",
     "site_logo",
+    "card_number",
+    "card_holder",
+    "card_bank",
+    "card_sheba",
+    "card_instructions",
+    "torobpay_enabled",
     "global_discount_percent",
     "global_discount_enabled",
     "global_discount_start",
@@ -42,10 +48,20 @@ WRITABLE_KEYS = tuple(k for k in PUBLIC_KEYS if k != "sms_enabled") + (
     "online_payment_enabled",
     "cod_payment_enabled",
     "card_payment_enabled",
+    "card_number",
+    "card_holder",
+    "card_bank",
+    "card_sheba",
+    "card_instructions",
+    "torobpay_enabled",
+    "sep_terminal_id",
+    "sep_environment",
+    "torobpay_token",
+    "torobpay_sheba",
 )
 
 # کلیدهای محرمانه — فقط برای ادمین برگردانده می‌شود
-SECRET_KEYS = ("smsir_api_key",)
+SECRET_KEYS = ("smsir_api_key", "sep_terminal_id", "torobpay_token", "torobpay_sheba")
 
 DEFAULTS = {
     "sms_driver": "console",
@@ -53,6 +69,16 @@ DEFAULTS = {
     "online_payment_enabled": True,
     "cod_payment_enabled": True,
     "card_payment_enabled": True,
+    "card_number": "",
+    "card_holder": "",
+    "card_bank": "",
+    "card_sheba": "",
+    "card_instructions": "",
+    "torobpay_enabled": False,
+    "sep_terminal_id": "",
+    "sep_environment": "test",
+    "torobpay_token": "",
+    "torobpay_sheba": "",
     "site_logo": "",
     "global_discount_percent": 0,
     "global_discount_enabled": False,

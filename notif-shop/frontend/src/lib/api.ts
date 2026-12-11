@@ -175,6 +175,12 @@ export interface SiteSettingsPublic {
   notif_time_enabled?: boolean;
   notif_time_title?: string | null;
   notif_time_end?: string | null;
+  card_number?: string | null;
+  card_holder?: string | null;
+  card_bank?: string | null;
+  card_sheba?: string | null;
+  card_instructions?: string | null;
+  torobpay_enabled?: boolean;
 }
 
 export interface SiteSettingsAdmin extends SiteSettingsPublic {
@@ -185,6 +191,10 @@ export interface SiteSettingsAdmin extends SiteSettingsPublic {
   online_payment_enabled?: boolean;
   cod_payment_enabled?: boolean;
   card_payment_enabled?: boolean;
+  sep_terminal_id?: string | null;
+  sep_environment?: 'test' | 'live' | string | null;
+  torobpay_token?: string | null;
+  torobpay_sheba?: string | null;
 }
 
 // ─── توکن حساب مشتری (جدا از توکن پنل ادمین) ───
