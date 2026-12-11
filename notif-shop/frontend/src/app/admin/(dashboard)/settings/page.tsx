@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from 'react';
-import { Save, Store, Globe, Truck, CreditCard, Bell, Palette, MapPin, Image as ImageIcon, Info, Loader2, Percent, Timer, Trash2 } from 'lucide-react';
+import { Save, Store, Globe, Truck, CreditCard, Bell, Palette, MapPin, Image as ImageIcon, Info, Loader2, Percent, Timer, Trash2, Eye, EyeOff, Landmark, Wallet } from 'lucide-react';
 import { api, uploadImage } from '@/lib/api';
 import { isoToShamsi, isoToShamsiDateTime, shamsiToIso, shamsiDateTimeToIso, todayShamsi } from '@/lib/jalali';
 
@@ -43,6 +43,23 @@ export default function SettingsPage() {
   const [onlinePayment, setOnlinePayment] = useState(true);
   const [codPayment, setCodPayment] = useState(true);
   const [cardPayment, setCardPayment] = useState(true);
+
+  // کارت به کارت (نمایش به مشتری در سبد خرید)
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardHolder, setCardHolder] = useState('');
+  const [cardBank, setCardBank] = useState('');
+  const [cardSheba, setCardSheba] = useState('');
+  const [cardInstructions, setCardInstructions] = useState('');
+
+  // درگاه سپ (بانک سامان) — اعتبارنامهٔ ادمین
+  const [sepTerminalId, setSepTerminalId] = useState('');
+  const [sepEnvironment, setSepEnvironment] = useState<'test' | 'live'>('test');
+
+  // ترب‌پی (پرداخت اعتباری ۴ قسطه) — توکن محرمانه
+  const [torobpayEnabled, setTorobpayEnabled] = useState(false);
+  const [torobpayToken, setTorobpayToken] = useState('');
+  const [torobpaySheba, setTorobpaySheba] = useState('');
+  const [showToken, setShowToken] = useState(false);
 
   // Contact (persisted to backend)
   const [contactPhone, setContactPhone] = useState('0902748429');
@@ -101,6 +118,16 @@ export default function SettingsPage() {
         if (typeof s.online_payment_enabled === 'boolean') setOnlinePayment(s.online_payment_enabled);
         if (typeof s.cod_payment_enabled === 'boolean') setCodPayment(s.cod_payment_enabled);
         if (typeof s.card_payment_enabled === 'boolean') setCardPayment(s.card_payment_enabled);
+        if (s.card_number != null) setCardNumber(String(s.card_number));
+        if (s.card_holder != null) setCardHolder(String(s.card_holder));
+        if (s.card_bank != null) setCardBank(String(s.card_bank));
+        if (s.card_sheba != null) setCardSheba(String(s.card_sheba));
+        if (s.card_instructions != null) setCardInstructions(String(s.card_instructions));
+        if (s.sep_terminal_id != null) setSepTerminalId(String(s.sep_terminal_id));
+        if (s.sep_environment === 'test' || s.sep_environment === 'live') setSepEnvironment(s.sep_environment);
+        if (typeof s.torobpay_enabled === 'boolean') setTorobpayEnabled(s.torobpay_enabled);
+        if (s.torobpay_token != null) setTorobpayToken(String(s.torobpay_token));
+        if (s.torobpay_sheba != null) setTorobpaySheba(String(s.torobpay_sheba));
         if (typeof s.global_discount_enabled === 'boolean') setGdEnabled(s.global_discount_enabled);
         if (s.global_discount_percent != null) setGdPercent(String(s.global_discount_percent));
         if (s.global_discount_start) setGdStart(isoToShamsi(String(s.global_discount_start)));
@@ -143,6 +170,30 @@ export default function SettingsPage() {
     if (gdEnd.trim() && !gdEndIso) { alert('تاریخ پایان تخفیف کلی نامعتبر است (مثال: ' + todayShamsi() + ')'); return; }
     if (ntEnd.trim() && !ntEndIso) { alert('تاریخ/ساعت پایان نوتیف تایم نامعتبر است (مثال: 1404/09/15 23:59)'); return; }
     const gdPct = Math.max(0, Math.min(100, Number(gdPercent) || 0));
+    // کارت به کارت — نرمال‌سازی و اعتبارسنجی
+    const normCard = cardNumber.replace(/\D/g, '');
+    if (cardPayment && cardNumber.trim() && normCard.length !== 16) {
+      alert('شمارهٔ کارت باید ۱۶ رقمی باشد');
+      return;
+    }
+    const normCardSheba = cardSheba.replace(/\s|-/g, '').toUpperCase();
+    if (cardSheba.trim() && !/^(IR)?\d{24}$/.test(normCardSheba)) {
+      alert('شمارهٔ شبا نامعتبر است (IR + ۲۴ رقم)');
+      return;
+    }
+    const normSheba = torobpaySheba.replace(/\s|-/g, '').toUpperCase();
+    if (torobpaySheba.trim() && !/^(IR)?\d{24}$/.test(normSheba)) {
+      alert('شمارهٔ شبای تسویهٔ ترب‌پی نامعتبر است (IR + ۲۴ رقم)');
+      return;
+    }
+    if (torobpayEnabled && !torobpayToken.trim()) {
+      alert('برای فعال‌سازی ترب‌پی، توکن درگاه را وارد کنید (از پنل ترب ← «درگاه قسطی»)');
+      return;
+    }
+    if (onlinePayment && sepTerminalId.trim() && !/^\d{4,}$/.test(sepTerminalId.trim())) {
+      alert('کد ترمینال سپ فقط عدد است (از merchant.sep.ir دریافت می‌کنید)');
+      return;
+    }
     setSaving(true);
     try {
       await api.saveAdminSettings({
@@ -170,6 +221,16 @@ export default function SettingsPage() {
         online_payment_enabled: onlinePayment,
         cod_payment_enabled: codPayment,
         card_payment_enabled: cardPayment,
+        card_number: normCard ? normCard.replace(/(.{4})(?=.)/g, '$1 ') : '',
+        card_holder: cardHolder.trim(),
+        card_bank: cardBank.trim(),
+        card_sheba: normCardSheba ? (normCardSheba.startsWith('IR') ? normCardSheba : `IR${normCardSheba}`) : '',
+        card_instructions: cardInstructions.trim(),
+        sep_terminal_id: sepTerminalId.trim(),
+        sep_environment: sepEnvironment,
+        torobpay_enabled: torobpayEnabled,
+        torobpay_token: torobpayToken.trim(),
+        torobpay_sheba: normSheba ? (normSheba.startsWith('IR') ? normSheba : `IR${normSheba}`) : '',
       });
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
@@ -307,12 +368,143 @@ export default function SettingsPage() {
 
         {tab === 'payment' && (<>
           <h3 className="font-black text-gray-700 border-b border-gray-100 pb-3">💳 روش‌های پرداخت</h3>
-          <Toggle value={onlinePayment} onChange={setOnlinePayment} label="پرداخت آنلاین (درگاه بانکی)" />
-          <Toggle value={codPayment} onChange={setCodPayment} label="پرداخت در محل (فقط رشت)" />
-          <Toggle value={cardPayment} onChange={setCardPayment} label="کارت به کارت" />
+
+          {/* ── روش ۱: پرداخت آنلاین — درگاه سپ (بانک سامان) ── */}
+          <div className="rounded-2xl border border-gray-100 bg-gray-50/40 p-4 space-y-4">
+            <Toggle value={onlinePayment} onChange={setOnlinePayment} label="پرداخت آنلاین (درگاه سپ — بانک سامان)" />
+            {onlinePayment && (
+              <div className="space-y-4 border-t border-gray-100 pt-4">
+                <div className="flex items-center gap-2 text-xs font-black text-gray-700">
+                  <Landmark size={14} className="text-teal-600" /> تنظیمات درگاه سپ (SEP) — شرکت پرداخت الکترونیک سامان
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5">کد ترمینال (TerminalId)</label>
+                    <I value={sepTerminalId} onChange={setSepTerminalId} dir="ltr" placeholder="مثلاً 123456" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5">حالت درگاه</label>
+                    <select value={sepEnvironment} onChange={(e) => setSepEnvironment(e.target.value === 'live' ? 'live' : 'test')}
+                      className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm focus:border-teal-400 focus:bg-white focus:outline-none transition-all text-gray-700">
+                      <option value="test">آزمایشی (ترمینال تست — تراکنش محدود)</option>
+                      <option value="live">اصلی (تراکنش واقعی)</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="text-[10px] text-gray-500 leading-6 bg-white rounded-xl border border-gray-100 px-4 py-3">
+                  <p>• کد ترمینال را از پنل پذیرندگان سپ در <a href="https://merchant.sep.ir" target="_blank" rel="noreferrer" className="text-teal-600 font-bold hover:underline">merchant.sep.ir</a> دریافت می‌کنید. ابتدا باید درگاه تست بگیرید و یک تراکنش موفق ثبت کنید.</p>
+                  <p>• آدرس کال‌بک درگاه: <code dir="ltr" className="bg-gray-100 px-1.5 py-0.5 rounded text-[10px]">https://notif-shop.ir/cart</code> — مبلغ به سپ به‌صورت <b>ریال</b> اعلام می‌شود (تبدیل تومان خودکار است).</p>
+                  <p>• اطلاعات این بخش محرمانه است و فقط برای ادمین نمایش داده می‌شود. اتصال نهایی درگاه (ارسال توکن + تأیید تراکنش) پس از دریافت کد ترمینال فعال می‌شود.</p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* ── روش ۲: پرداخت در محل ── */}
+          <div className="rounded-2xl border border-gray-100 bg-gray-50/40 p-4">
+            <Toggle value={codPayment} onChange={setCodPayment} label="پرداخت در محل (فقط رشت)" />
+            {codPayment && (
+              <p className="text-[10px] text-gray-500 leading-6 border-t border-gray-100 pt-3 mt-3">
+                مشتری هنگام تحویل کالا در رشت، هزینه را نقداً پرداخت می‌کند. هزینهٔ ارسال و شرایط آن از تب «ارسال» تنظیم می‌شود.
+              </p>
+            )}
+          </div>
+
+          {/* ── روش ۳: کارت به کارت ── */}
+          <div className="rounded-2xl border border-gray-100 bg-gray-50/40 p-4 space-y-4">
+            <Toggle value={cardPayment} onChange={setCardPayment} label="کارت به کارت" />
+            {cardPayment && (
+              <div className="space-y-4 border-t border-gray-100 pt-4">
+                <div className="flex items-center gap-2 text-xs font-black text-gray-700">
+                  <CreditCard size={14} className="text-teal-600" /> اطلاعات کارت — به مشتری در سبد خرید نمایش داده می‌شود
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5">شمارهٔ کارت</label>
+                    <input
+                      value={cardNumber}
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/\D/g, '').slice(0, 16);
+                        setCardNumber(digits.replace(/(.{4})(?=.)/g, '$1 '));
+                      }}
+                      inputMode="numeric"
+                      dir="ltr"
+                      maxLength={19}
+                      placeholder="6219 8610 3456 7890"
+                      className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm tracking-widest font-bold focus:border-teal-400 focus:bg-white focus:outline-none transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5">نام صاحب کارت</label>
+                    <I value={cardHolder} onChange={setCardHolder} placeholder="نام و نام خانوادگی صاحب حساب" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5">نام بانک</label>
+                    <I value={cardBank} onChange={setCardBank} placeholder="مثلاً بانک ملت" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5">شمارهٔ شبا (اختیاری)</label>
+                    <I value={cardSheba} onChange={setCardSheba} dir="ltr" placeholder="IR000000000000000000000000" />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-1.5">راهنمای واریز برای مشتری</label>
+                  <textarea value={cardInstructions} onChange={(e) => setCardInstructions(e.target.value)} rows={2}
+                    placeholder="مثلاً: لطفاً پس از واریز، رسید را به شمارهٔ ۰۹۰۲۷۴۸۴۲۹ واتساپ کنید."
+                    className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-3 px-4 text-sm focus:border-teal-400 focus:bg-white focus:outline-none transition-all resize-none" />
+                </div>
+                <p className="text-[10px] text-gray-500 leading-6 bg-white rounded-xl border border-gray-100 px-4 py-3">
+                  • این اطلاعات در صفحهٔ تسویه به مشتری نمایش داده می‌شود؛ مشتری مبلغ را واریز می‌کند و پس از تأیید شما، سفارش ارسال می‌شود.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* ── روش ۴: ترب‌پی (پرداخت اعتباری ۴ قسطه) ── */}
+          <div className="rounded-2xl border border-amber-100 bg-amber-50/30 p-4 space-y-4">
+            <Toggle value={torobpayEnabled} onChange={setTorobpayEnabled} label="ترب‌پی — پرداخت اعتباری ۴ قسطه (بدون کارمزد برای مشتری)" />
+            {torobpayEnabled && (
+              <div className="space-y-4 border-t border-amber-100 pt-4">
+                <div className="flex items-center gap-2 text-xs font-black text-amber-900">
+                  <Wallet size={14} className="text-amber-600" /> تنظیمات ترب‌پی — درگاه خرید اقساطی ترب
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5">توکن درگاه (Gateway Token)</label>
+                    <div className="relative">
+                      <input
+                        type={showToken ? 'text' : 'password'}
+                        value={torobpayToken}
+                        onChange={(e) => setTorobpayToken(e.target.value)}
+                        dir="ltr"
+                        autoComplete="off"
+                        placeholder="توکنی که ترب پس از قرارداد می‌دهد"
+                        className="w-full bg-white border-2 border-amber-100 rounded-xl py-2.5 px-4 pl-11 text-xs font-mono focus:border-amber-400 focus:outline-none transition-all"
+                      />
+                      <button type="button" onClick={() => setShowToken((v) => !v)} aria-label={showToken ? 'مخفی کردن توکن' : 'نمایش توکن'}
+                        className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-amber-600 transition-colors">
+                        {showToken ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5">شمارهٔ شبای تسویه</label>
+                    <I value={torobpaySheba} onChange={setTorobpaySheba} dir="ltr" placeholder="IR000000000000000000000000" />
+                  </div>
+                </div>
+                <div className="text-[10px] text-amber-900/80 leading-6 bg-white rounded-xl border border-amber-100 px-4 py-3">
+                  <p>• توکن را پس از امضای قرارداد از پنل <a href="https://torobpay.com" target="_blank" rel="noreferrer" className="font-bold underline hover:text-amber-700">ترب‌پی</a> (منوی «درگاه قسطی ترب پی») دریافت و اینجا وارد کنید.</p>
+                  <p>• کارمزد ترب‌پی: <b>٪۶/۶ از مبلغ هر سفارش</b> کسر می‌شود؛ تسویه تجمیعی <b>حداکثر تا ۵ام هر ماه</b> به حساب شبای بالا واریز می‌شود.</p>
+                  <p>• ترب‌پی برای <b>همهٔ محصولات فروشگاه</b> فعال می‌شود؛ قیمت نقدی و اقساطی باید کاملاً یکسان باشند. اگر شرط امتیاز ترب (حداقل ۴) رعایت نشود، درگاه خودکار تعلیق می‌شود.</p>
+                  <p>• ارتباط با مشتری برای لغو سفارش باید از طریق تیکت به تیم ترب‌پی اعلام شود.</p>
+                </div>
+              </div>
+            )}
+          </div>
+
           <div className="flex items-start gap-2 text-xs text-gray-500 bg-gray-50 rounded-xl px-4 py-3 leading-6">
             <Info size={14} className="mt-0.5 shrink-0 text-gray-400" />
-            <span>روش‌های پرداخت به‌صورت آنی ذخیره می‌شوند و در مرحلهٔ پرداخت سبد خرید اعمال می‌شوند. اتصال درگاه‌های بانکی (سپ / ترب‌پی) و فعال‌سازی آن‌ها از همین بخش انجام خواهد شد.</span>
+            <span>همهٔ این تنظیمات با «ذخیره تنظیمات» اعمال می‌شوند. شماره‌های کارت و شبا فقط برای مشتریان در مرحلهٔ تسویه نمایش داده می‌شوند و توکن/ترمینال سپ هرگز عمومی نمی‌شود. انتخاب روش پرداخت توسط مشتری در سبد خرید در گام بعدی فعال می‌شود.</span>
           </div>
         </>)}
 
