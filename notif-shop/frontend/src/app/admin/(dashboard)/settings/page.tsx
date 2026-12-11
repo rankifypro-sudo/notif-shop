@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Save, Store, Globe, Truck, CreditCard, Bell, Palette, MapPin, Image as ImageIcon, Info, Loader2, Percent, Timer, Trash2, Eye, EyeOff, Landmark, Wallet, Bot } from 'lucide-react';
-import { api, uploadImage } from '@/lib/api';
+import { api, uploadImage, uploadLogo } from '@/lib/api';
 import { isoToShamsi, isoToShamsiDateTime, shamsiToIso, shamsiDateTimeToIso, todayShamsi } from '@/lib/jalali';
 
 type Tab = 'general' | 'seo' | 'social' | 'shipping' | 'payment' | 'contact' | 'about' | 'discount' | 'notiftime' | 'notifications' | 'appearance' | 'notifbot';
@@ -155,10 +155,10 @@ export default function SettingsPage() {
     const target = uploadTarget.current;
     setUploading(target);
     try {
-      const url = await uploadImage(f, 'settings');
+      const url = target === 'logo' ? await uploadLogo(f) : await uploadImage(f, 'settings');
       if (target === 'contact') setContactImage(url); else if (target === 'about') setAboutImage(url); else setSiteLogo(url);
     } catch {
-      alert('آپلود تصویر ناموفق بود');
+      alert(target === 'logo' ? 'آپلود لوگو ناموفق بود' : 'آپلود تصویر ناموفق بود');
     } finally {
       setUploading(null);
     }
@@ -281,7 +281,7 @@ export default function SettingsPage() {
       >
         {image ? (
           <>
-            <img src={image} alt="پیش‌نمایش بنر" className="w-full h-full object-cover" />
+            <img src={image} alt={target === 'logo' ? 'لوگوی سایت' : 'پیش‌نمایش بنر'} className={`w-full h-full ${target === 'logo' ? 'object-contain p-3' : 'object-cover'}`} />
             <div className="absolute inset-0 bg-black/40 opacity-0 hover:opacity-100 transition-opacity flex items-center justify-center text-white text-sm font-bold">تغییر تصویر</div>
           </>
         ) : (
@@ -318,12 +318,17 @@ export default function SettingsPage() {
 
       <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={onFilePicked} />
 
-      <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
-        {tabs.map(t => { const Icon = t.icon; return (
-          <button key={t.id} onClick={() => setTab(t.id)} className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-black whitespace-nowrap shrink-0 border-2 transition-all ${tab === t.id ? 'bg-teal-600 text-white border-teal-600 shadow-lg shadow-teal-600/25' : 'bg-white text-gray-500 border-gray-100'}`}>
-            <Icon size={15} /> {t.label}
-          </button>
-        ); })}
+      {/* اسکرول افقی تب‌ها وقتی زیاد می‌شوند — با اسکرول‌بار ظریف و محوشدگی لبه‌ها */}
+      <div className="relative border-b border-gray-100 pb-1">
+        <div dir="rtl" className="flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain scroll-smooth snap-x snap-mandatory px-1 pb-2 [scrollbar-width:thin] [scrollbar-color:#5eead4_transparent] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-teal-200 [&::-webkit-scrollbar-thumb]:rounded-full">
+          {tabs.map(t => { const Icon = t.icon; return (
+            <button key={t.id} onClick={() => setTab(t.id)} className={`snap-start flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-black whitespace-nowrap shrink-0 border-2 transition-all ${tab === t.id ? 'bg-teal-600 text-white border-teal-600 shadow-lg shadow-teal-600/25' : 'bg-white text-gray-500 border-gray-100'}`}>
+              <Icon size={15} /> {t.label}
+            </button>
+          ); })}
+        </div>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-l from-white via-white/70 to-transparent" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-r from-white via-white/70 to-transparent" />
       </div>
 
       <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm space-y-6">

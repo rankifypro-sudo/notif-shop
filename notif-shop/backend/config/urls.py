@@ -24,6 +24,7 @@ urlpatterns = [
     path(f"{API_PREFIX}settings/public", settings_views.public_settings, name="settings-public"),
     path(f"{API_PREFIX}settings/admin", settings_views.admin_settings, name="settings-admin"),
     path(f"{API_PREFIX}settings/upload-image", settings_views.upload_setting_image, name="settings-upload-image"),
+    path(f"{API_PREFIX}settings/upload-logo", settings_views.upload_logo, name="settings-upload-logo"),
 
     # اپ‌های API نسخهٔ ۱
     path(f"{API_PREFIX}auth/", include("apps.auth.urls")),

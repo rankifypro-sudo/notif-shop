@@ -281,6 +281,21 @@ export interface NotifbotStats {
   chats_24h: number;
 }
 
+export interface ApiNotificationItem {
+  id: string;
+  type: 'order' | 'stock' | 'lead' | string;
+  title: string;
+  body: string;
+  at: string;
+  href?: string;
+}
+
+export interface ApiNotifications {
+  items: ApiNotificationItem[];
+  unread_count: number;
+  last_seen: string | null;
+}
+
 export interface BaleTestResult {
   ok: boolean;
   error?: string;
@@ -504,6 +519,8 @@ export const api = {
   saveAdminSettings: (p: Partial<SiteSettingsAdmin>) =>
     apiFetch<{ message: string; settings: SiteSettingsAdmin }>('/settings/admin', { method: 'PUT', body: JSON.stringify(p) }),
   getCategoryBySlug: (slug: string) => apiFetch<ApiCategory>(`/categories/${encodeURIComponent(slug)}`, {}, 'none'),
+  getNotifications: () => apiFetch<ApiNotifications>('/dashboard/notifications'),
+  markNotificationsSeen: () => apiFetch<{ ok: boolean; last_seen: string }>('/dashboard/notifications/seen', { method: 'POST' }),
 
   // «فروشندهٔ بی‌نظیر» (نوتیف بات) — مدیریت
   notifbotStats: () => apiFetch<NotifbotStats>('/notifbot/admin/stats'),
@@ -611,6 +628,19 @@ export async function uploadGallery(files: File[]): Promise<string[]> {
   if (!res.ok) throw new ApiError(res.status, 'آپلود گالری ناموفق بود');
   const data = await res.json();
   return (data.urls ?? []) as string[];
+}
+
+export async function uploadLogo(file: File): Promise<string> {
+  const fd = new FormData();
+  fd.append('file', file);
+  const token = adminToken();
+  const res = await fetch(`${API_BASE}/settings/upload-logo`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: fd,
+  });
+  if (!res.ok) throw new ApiError(res.status, 'آپلود لوگو ناموفق بود');
+  return (await res.json()).url as string;
 }
 
 export async function uploadImage(file: File, kind: 'products' | 'banners' | 'settings'): Promise<string> {
