@@ -35,8 +35,13 @@ def _notify_order(order, kind: str) -> None:
     except Exception:
         logger.exception("ارسال پیامک سفارش %s ناموفق بود", order.order_number)
     try:
-        order = get_order(order.id)  # نوسازی با آیتم‌ها
-        bale_send(os.environ.get("BALE_ORDER_CHAT_ID", "").strip(), format_order_message(order, kind))
+        from apps.notifbot import settings as nb_settings
+        if nb_settings.bale_notify_ready():
+            order = get_order(order.id)  # نوسازی با آیتم‌ها
+            bale_send(nb_settings.get_str("notifbot_bale_notify_chat"), format_order_message(order, kind))
+        elif os.environ.get("BALE_ORDER_CHAT_ID", "").strip() and nb_settings.get_bool("notifbot_bale_notify_enabled", True):
+            order = get_order(order.id)
+            bale_send(os.environ.get("BALE_ORDER_CHAT_ID", "").strip(), format_order_message(order, kind))
     except Exception:
         logger.exception("ارسال نوتیف بله برای سفارش %s ناموفق بود", order.order_number)
 

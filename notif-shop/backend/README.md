@@ -110,24 +110,33 @@ python manage.py runserver 0.0.0.0:8000
 
 | مسیر | شرح |
 |------|-----|
-| `GET /notifbot/config` | پیکربندی عمومی ویجت (رنگ/آیکون/موقعیت/فلگ رزرو و گفتگوی زنده) — بدون راز |
+| `GET /notifbot/config` | پیکربندی عمومی ویجت (رنگ/آیکون/موقعیت/فلگ گفتگوی زنده؛ «فروشندهٔ بی‌نظیر») — بدون راز |
 | `POST /notifbot/chat` | گفتگو با موتور قوانین + RAG (دانش محصولات/بلاگ) و اختیاری LLM — نرخ‌محدود per-IP |
 | `POST /notifbot/feedback` | ثبت بازخورد 👍/👎 |
 | `GET /notifbot/health` | سلامت موتور (ادمین) |
 | `POST /notifbot/live/start` `POST /notifbot/live/send` `GET /notifbot/live/poll` | گفتگوی زنده با ادمین (پل تلگرام) |
 | `POST /notifbot/telegram/webhook` | وب‌هوک ربات تلگرام (بررسی `X-Telegram-Bot-Api-Secret-Token`) |
-| `GET/PUT /notifbot/admin/*` | آمار، همگام‌سازی دانش، رزروها، سرنخ‌ها، لاگ گفتگوها، تست LLM، ثبت وب‌هوک تلگرام (ادمین) |
+| `POST /notifbot/bale/<secret>` | وب‌هوک بازوی بله «فروشندهٔ بی‌نظیر» (secret تصادفی در مسیر — بله از هدر پشتیبانی نمی‌کند) |
+| `GET/PUT /notifbot/admin/*` | آمار، همگام‌سازی دانش، سرنخ‌ها، لاگ گفتگوها، تست LLM، ثبت وب‌هوک تلگرام، تست و ثبت وب‌هوک بله (ادمین) |
 
 | متغیر/تنظیم | پیش‌فرض | توضیح |
 |-------|---------|-------|
-| `notifbot_enabled` | `true` | کلید اصلی ویجت (قابل‌ویرایش از تنظیمات → تب «نوتیف بات») |
-| `notifbot_icon` | `bot` | آیکون دکمه (پیکر ۱۶ آیکونی در همان تب) |
-| `notifbot_api_key` | خالی | کلید LLM سازگار با OpenAI (فقط پاسخ‌های هوشمند؛ رزرو/لغو/تماس بدون LLM کار می‌کنند) |
+| `notifbot_enabled` | `true` | کلید اصلی ویجت (قابل‌ویرایش از پنل «فروشندهٔ بی‌نظیر» در سایدبار) |
+| `notifbot_icon` | `bag` | آیکون دکمه (۱۶ آیکون آماده در پنل «فروشندهٔ بی‌نظیر») |
+| `notifbot_api_key` | خالی | کلید LLM سازگار با OpenAI (پاسخ‌های هوشمند؛ بدون LLM هم موتور قوانین + RAG کار می‌کند) |
 | `notifbot_tg_token` | خالی | توکن ربات تلگرام ادمین (گفتگوی زنده) — هرگز عمومی نمی‌شود |
-| `notifbot_booking` | خالی | JSON تنظیمات نوبت‌دهی (روز/ساعت کاری، ظرفیت، خدمات) — با `PUT /notifbot/admin/bookings/cfg/save` |
+| `notifbot_tg_admins` | خالی | Chat ID ادمین‌های تلگرام (گفتگوی زنده) |
+| `notifbot_tg_secret` | خالی | Secret وبهوک تلگرام (خودکار هنگام ثبت وبهوک تولید می‌شود) |
+| `notifbot_bale_enabled` | `false` | فعال‌سازی مشتری‌گفتگو در اپ بله (بازوی «فروشندهٔ بی‌نظیر») |
+| `notifbot_bale_token` | خالی | توکن بازوی بله از BotFather بله |
+| `notifbot_bale_admins` | خالی | Chat ID ادمین‌های بله (اعلان‌های گفتگوی زنده؛ گروه `g-*` هم پشتیبانی می‌شود) |
+| `notifbot_bale_webhook_secret` | خالی | رمز مسیر وبهوک بله (تولید خودکار هنگام «ثبت وبهوک بله») |
+| `notifbot_bale_live_enabled` | `false` | ارسال پیام‌های گفتگوی زندهٔ سایت برای ادمین‌های بله |
+| `notifbot_bale_notify_enabled` | `false` | اعلان سفارش‌های جدید/لغوشده به چت/کانال بله |
+| `notifbot_bale_notify_chat` | خالی | شناسهٔ چت/کانال مقصد اعلان سفارش |
 
 دانش ویجت با `python manage.py notifbot_sync` از روی محصولات/بلاگ ساخته می‌شود (BM25 + تکه‌بندی خودکار).
-مدل‌ها در `notifbot_*` (booking/lead/chatlog/kbchunk/livevisitor/livemessage/livemap) — اپ CRM دیگر جدولی برای چت ندارد (migration `crm.0003` جداول را حذف می‌کند).
+مدل‌ها در `notifbot_*` (lead/chatlog/kbchunk/livevisitor/livemessage/livemap) — اپ CRM دیگر جدولی برای چت ندارد (migration `crm.0003` جداول را حذف می‌کند). مدل `Booking` کاملاً حذف شده است (migration `notifbot.0002`).
 
 ### مشخصات فنی محصول (specs)
 - فیلد جدید `Product.specs` (JSON): `[{"name": "حافظه داخلی", "value": "۲۵۶ گیگابایت"}]` — در `GET /products/<slug>` و `POST/PUT /products` پذیرفته می‌شود.

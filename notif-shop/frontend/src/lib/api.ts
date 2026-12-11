@@ -22,6 +22,8 @@ export interface ApiCategory {
   slug: string;
   icon?: string | null;
   product_count: number;
+  meta_title?: string | null;
+  meta_description?: string | null;
 }
 
 export interface ApiProduct {
@@ -221,10 +223,16 @@ export interface NotifbotSettings {
   notifbot_live_mode?: string | null;
   notifbot_live_auto_min?: number | string | null;
   notifbot_live_offline_msg?: string | null;
+  notifbot_bale_enabled?: boolean;
+  notifbot_bale_token?: string | null;
+  notifbot_bale_admins?: string | null;
+  notifbot_bale_webhook_secret?: string | null;
+  notifbot_bale_live_enabled?: boolean;
+  notifbot_bale_notify_enabled?: boolean;
+  notifbot_bale_notify_chat?: string | null;
   notifbot_log_enabled?: boolean;
   notifbot_log_days?: number | string | null;
   notifbot_rate_per_min?: number | string | null;
-  notifbot_booking?: string | null;
 }
 
 export interface SiteSettingsAdmin extends SiteSettingsPublic, NotifbotSettings {
@@ -239,6 +247,50 @@ export interface SiteSettingsAdmin extends SiteSettingsPublic, NotifbotSettings 
   sep_environment?: 'test' | 'live' | string | null;
   torobpay_token?: string | null;
   torobpay_sheba?: string | null;
+}
+
+export interface NotifbotLead {
+  id: number;
+  name: string;
+  phone: string;
+  note: string;
+  status: string;
+  created_at: string;
+}
+
+export interface NotifbotChatLog {
+  id: number;
+  session_id: string;
+  user_msg?: string | null;
+  bot_msg?: string | null;
+  intent: string;
+  engine: string;
+  created_at: string;
+}
+
+export interface NotifbotStats {
+  chunks: number;
+  posts: number;
+  llm_ready: boolean;
+  bale_bot: boolean;
+  bale_live: boolean;
+  bale_notify: boolean;
+  live_enabled: boolean;
+  live_online: boolean;
+  leads_new: number;
+  chats_24h: number;
+}
+
+export interface BaleTestResult {
+  ok: boolean;
+  error?: string;
+  token_set?: boolean;
+  username?: string;
+  name?: string;
+  webhook_url?: string;
+  bot_enabled?: boolean;
+  live_enabled?: boolean;
+  notify_enabled?: boolean;
 }
 
 // ─── توکن حساب مشتری (جدا از توکن پنل ادمین) ───
@@ -451,6 +503,20 @@ export const api = {
   getAdminSettings: () => apiFetch<SiteSettingsAdmin>('/settings/admin'),
   saveAdminSettings: (p: Partial<SiteSettingsAdmin>) =>
     apiFetch<{ message: string; settings: SiteSettingsAdmin }>('/settings/admin', { method: 'PUT', body: JSON.stringify(p) }),
+  getCategoryBySlug: (slug: string) => apiFetch<ApiCategory>(`/categories/${encodeURIComponent(slug)}`, {}, 'none'),
+
+  // «فروشندهٔ بی‌نظیر» (نوتیف بات) — مدیریت
+  notifbotStats: () => apiFetch<NotifbotStats>('/notifbot/admin/stats'),
+  notifbotResync: () => apiFetch<{ message: string; chunks?: number; products?: number; blog?: number }>('/notifbot/admin/resync', { method: 'POST' }),
+  notifbotTestLlm: () => apiFetch<{ ok: boolean; error?: string | null }>('/notifbot/admin/llm/test', { method: 'POST' }),
+  notifbotSetTelegramWebhook: (url?: string) =>
+    apiFetch<{ ok: boolean; username?: string; error?: string }>('/notifbot/admin/tg/set-webhook', { method: 'POST', body: JSON.stringify(url ? { url } : {}) }),
+  notifbotTestBale: () => apiFetch<BaleTestResult>('/notifbot/admin/bale/test'),
+  notifbotSetBaleWebhook: (url?: string) =>
+    apiFetch<{ ok: boolean; username?: string; error?: string }>('/notifbot/admin/bale/set-webhook', { method: 'POST', body: JSON.stringify(url ? { url } : {}) }),
+  notifbotChatLogs: (limit = 20) => apiFetch<{ logs: NotifbotChatLog[] }>(`/notifbot/admin/chat-logs?limit=${limit}`),
+  notifbotLeads: () => apiFetch<{ leads: NotifbotLead[] }>('/notifbot/admin/leads'),
+  notifbotLeadDone: (id: number) => apiFetch<{ ok: boolean }>(`/notifbot/admin/leads/${id}/done`, { method: 'POST' }),
 
   // پروموشن‌ها (مدیریت)
   getPromos: () => apiFetch<ApiPromo[]>('/promos'),

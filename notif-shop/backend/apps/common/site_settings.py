@@ -52,8 +52,9 @@ NOTIFBOT_WRITABLE_KEYS = (
     "notifbot_temperature", "notifbot_daily_cap",
     "notifbot_live_enabled", "notifbot_tg_token", "notifbot_tg_admins", "notifbot_tg_secret",
     "notifbot_live_mode", "notifbot_live_auto_min", "notifbot_live_offline_msg",
+    "notifbot_bale_enabled", "notifbot_bale_token", "notifbot_bale_admins", "notifbot_bale_webhook_secret",
+    "notifbot_bale_live_enabled", "notifbot_bale_notify_enabled", "notifbot_bale_notify_chat",
     "notifbot_log_enabled", "notifbot_log_days", "notifbot_rate_per_min",
-    "notifbot_booking",
 )
 
 WRITABLE_KEYS = tuple(k for k in PUBLIC_KEYS if k != "sms_enabled") + (
@@ -78,7 +79,8 @@ WRITABLE_KEYS = tuple(k for k in PUBLIC_KEYS if k != "sms_enabled") + (
 
 # کلیدهای محرمانه — فقط برای ادمین برگردانده می‌شود
 SECRET_KEYS = ("smsir_api_key", "sep_terminal_id", "torobpay_token", "torobpay_sheba",
-               "notifbot_api_key", "notifbot_tg_token", "notifbot_tg_secret")
+               "notifbot_api_key", "notifbot_tg_token", "notifbot_tg_secret",
+               "notifbot_bale_token", "notifbot_bale_webhook_secret")
 
 DEFAULTS = {
     "sms_driver": "console",
@@ -105,12 +107,12 @@ DEFAULTS = {
     "notif_time_title": "نوتیف تایم",
     "notif_time_end": "",
     "notifbot_enabled": True,
-    "notifbot_bot_name": "نوتیف بات",
-    "notifbot_title": "نوتیف بات",
-    "notifbot_subtitle": "دستیار هوشمند فروشگاه نوتیف",
+    "notifbot_bot_name": "فروشندهٔ بی‌نظیر",
+    "notifbot_title": "فروشندهٔ بی‌نظیر",
+    "notifbot_subtitle": "مشاور خرید و فروشندهٔ هوشمند فروشگاه نوتیف",
     "notifbot_color": "#008B72",
-    "notifbot_welcome": "سلام 💜 من «نوتیف بات» هستم، دستیار هوشمند فروشگاه نوتیف. می‌تونم دربارهٔ محصولات، لوازم جانبی و مقالات سایت راهنماییت کنم، وقت خالی نشونت بدم و برات نوبت ثبت کنم.",
-    "notifbot_icon": "bot",
+    "notifbot_welcome": "سلام 💜 من «فروشندهٔ بی‌نظیر»م، مشاور خرید فروشگاه نوتیف. هر گوشی یا لوازم جانبی که بخوای، کمکت می‌کنم بهترین گزینه رو با ضمانت اصالت انتخاب کنی — پیشنهاد می‌دم، مقایسه می‌کنم، تا خرید و بعدش هم باهاتم.",
+    "notifbot_icon": "bag",
     "notifbot_position": "right",
     "notifbot_offset_x": 22,
     "notifbot_offset_y": 22,
@@ -140,6 +142,13 @@ DEFAULTS = {
     "notifbot_live_mode": "auto",
     "notifbot_live_auto_min": 20,
     "notifbot_live_offline_msg": "الان ادمین آنلاین نیست؛ پیامت ثبت می‌شه و به‌محض برگشتن همین‌جا جوابت رو می‌گیری. اگه فوریه با فروشگاه تماس بگیر.",
+    "notifbot_bale_enabled": False,
+    "notifbot_bale_token": "",
+    "notifbot_bale_admins": "",
+    "notifbot_bale_webhook_secret": "",
+    "notifbot_bale_live_enabled": False,
+    "notifbot_bale_notify_enabled": False,
+    "notifbot_bale_notify_chat": "",
     "notifbot_log_enabled": True,
     "notifbot_log_days": 90,
     "notifbot_rate_per_min": 30,

@@ -17,4 +17,5 @@ product_urlpatterns = [
 categories_urlpatterns = [
     path("", views.CategoryCollection.as_view(), name="categories-collection"),
     path("<int:category_id>", views.CategoryDetail.as_view(), name="categories-detail"),
+    path("<slug:slug>", views.CategoryPublicDetail.as_view(), name="categories-public-detail"),
 ]

@@ -6,9 +6,16 @@ from apps.products.models import Category, Product, ProductAttribute, ProductVar
 
 # ─── دسته‌بندی‌ها ───
 class CategorySerializer(serializers.ModelSerializer):
+    # product_count زنده محاسبه می‌شود (annotation از سرویس)؛ در نبود annotation، مقدار ذخیره‌شده.
+    product_count = serializers.SerializerMethodField()
+
     class Meta:
         model = Category
         fields = ["id", "name", "slug", "icon", "product_count", "meta_title", "meta_description"]
+
+    def get_product_count(self, obj) -> int:
+        live = getattr(obj, "_published_pc", None)
+        return int(live) if live is not None else (obj.product_count or 0)
 
 
 class CategoryCreateSerializer(serializers.ModelSerializer):

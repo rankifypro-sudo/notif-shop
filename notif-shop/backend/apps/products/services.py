@@ -8,8 +8,27 @@ from apps.products.models import Category, Product, ProductAttribute, ProductVar
 from apps.seo.services import calculate_seo_score
 
 # ─────────────────────────── دسته‌بندی‌ها ───────────────────────────
+def _published_count_annotation():
+    from django.db.models import Count, Q
+    return Count(
+        "products",
+        filter=Q(products__is_active=True, products__status="published"),
+        distinct=True,
+    )
+
+
 def list_categories():
-    return Category.objects.order_by("id")
+    """لیست دسته‌ها با تعداد واقعی محصولات منتشرشده (زنده محاسبه می‌شود)."""
+    return Category.objects.annotate(_published_pc=_published_count_annotation()).order_by("id")
+
+
+def get_category_by_slug(slug: str) -> Category:
+    category = Category.objects.annotate(
+        _published_pc=_published_count_annotation()
+    ).filter(slug=slug).first()
+    if not category:
+        raise BusinessRuleError("دسته‌بندی یافت نشد", 404)
+    return category
 
 
 def create_category(validated: dict) -> Category:

@@ -151,7 +151,7 @@ class Command(BaseCommand):
             Banner.objects.create(title="هندزفری‌های ویژه", subtitle="صدای بی‌نظیر با گارانتی",
                                   placement="hero", sort_order=1, is_active=True,
                                   image="/images/hero-earbuds.jpg",
-                                  link="/products?category=headphones", alt_text="هندزفری بلوتوثی")
+                                  link="/category/headphones", alt_text="هندزفری بلوتوثی")
             self.stdout.write(self.style.SUCCESS("✓ بنرهای نمونه ساخته شدند"))
         else:
             self.stdout.write("• بنرها از قبل موجودند؛ دست‌نخورده ماندند")

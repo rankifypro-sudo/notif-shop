@@ -171,6 +171,16 @@ class CategoryCollection(APIView):
         return Response(CategorySerializer(category).data, status=status.HTTP_201_CREATED)
 
 
+class CategoryPublicDetail(APIView):
+    """GET /categories/<slug> (عمومی) — جزئیات دسته برای صفحهٔ دسته‌بندی فروشگاه."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request, slug: str):
+        category = services.get_category_by_slug(slug)
+        return Response(CategorySerializer(category).data)
+
+
 class CategoryDetail(APIView):
     """PUT/DELETE /categories/<id> (ادمین)."""
 

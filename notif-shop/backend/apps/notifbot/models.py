@@ -1,4 +1,4 @@
-"""مدل‌های نوتیف بات — تکه‌های دانش، نوبت‌ها، سرنخ‌ها، لاگ گفتگو و گفتگوی زنده."""
+"""مدل‌های فروشندهٔ بی‌نظیر — تکه‌های دانش، سرنخ‌ها، لاگ گفتگو و گفتگوی زنده."""
 from django.db import models
 
 from apps.common.models import TimeStampModel
@@ -26,25 +26,6 @@ class KBChunk(TimeStampModel):
     def __str__(self) -> str:
         return f"KB#{self.pk} {self.title[:40]}"
 
-
-class Booking(TimeStampModel):
-    code = models.CharField(max_length=20, db_index=True)
-    slot_date = models.DateField(db_index=True)
-    slot_time = models.CharField(max_length=5)
-    slot_key = models.CharField(max_length=40, unique=True, null=True, blank=True)
-    service = models.CharField(max_length=190, default="", blank=True)
-    name = models.CharField(max_length=120, default="")
-    phone = models.CharField(max_length=20, db_index=True)
-    notes = models.TextField(blank=True, null=True)
-    status = models.CharField(max_length=12, default="confirmed")  # confirmed | cancelled | done | noshow
-    source = models.CharField(max_length=12, default="chat")
-
-    class Meta:
-        db_table = "notifbot_bookings"
-        ordering = ["slot_date", "slot_time"]
-
-    def __str__(self) -> str:
-        return f"Booking {self.code} {self.slot_date} {self.slot_time}"
 
 
 class Lead(TimeStampModel):
@@ -98,12 +79,13 @@ class LiveMessage(TimeStampModel):
 
 
 class LiveMap(models.Model):
-    """نگاشت پیام تلگرام → بازدیدکننده برای پاسخ ادمین."""
+    """نگاشت پیام ادمین (تلگرام/بله) → بازدیدکننده برای پاسخ ادمین."""
 
+    channel = models.CharField(max_length=8, default="tg", db_index=True)  # tg | bale
     tg_chat = models.CharField(max_length=32, db_index=True)
     tg_msg = models.BigIntegerField()
     visitor = models.ForeignKey(LiveVisitor, related_name="maps", on_delete=models.CASCADE)
 
     class Meta:
         db_table = "notifbot_live_map"
-        indexes = [models.Index(fields=["tg_chat", "tg_msg"])]
+        indexes = [models.Index(fields=["channel", "tg_chat", "tg_msg"])]

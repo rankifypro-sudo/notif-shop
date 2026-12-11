@@ -33,7 +33,7 @@ const num = (v: unknown, dflt: number) => {
 const str = (v: unknown, dflt = '') => (v === undefined || v === null ? dflt : String(v));
 
 /**
- * لودر نوتیف بات — تنظیمات ویجت را از /api/v1/notifbot/config می‌گیرد،
+ * لودر «فروشندهٔ بی‌نظیر» (نوتیف بات) — تنظیمات ویجت را از /api/v1/notifbot/config می‌گیرد،
  * window.NotifBotConfig را می‌سازد و اسکریپت Shadow DOM را یک‌بار تزریق می‌کند.
  * در صفحاتی که مسیرشان در «عدم نمایش» باشد، ویجت مخفی/تزریق‌نشده می‌ماند.
  */
@@ -75,12 +75,12 @@ export default function NotifBot() {
         const isMobile = window.matchMedia('(max-width: 767px)').matches;
         (window as unknown as { NotifBotConfig?: Record<string, unknown> }).NotifBotConfig = {
           api: '/api/v1/notifbot',
-          title: str(cfg.title, 'نوتیف بات'),
-          subtitle: str(cfg.subtitle, 'دستیار هوشمند فروشگاه نوتیف'),
-          botName: str(cfg.botName, 'نوتیف بات'),
+          title: str(cfg.title, 'فروشندهٔ بی‌نظیر'),
+          subtitle: str(cfg.subtitle, 'مشاور خرید و فروشندهٔ هوشمند فروشگاه نوتیف'),
+          botName: str(cfg.botName, 'فروشندهٔ بی‌نظیر'),
           color: str(cfg.color, '#008B72'),
           icon: str(cfg.icon, 'bot'),
-          welcome: str(cfg.welcome, 'سلام 💜 من نوتیف بات هستم. چطور می‌تونم کمکت کنم؟'),
+          welcome: str(cfg.welcome, 'سلام 💜 من فروشندهٔ بی‌نظیر هستم. چطور می‌تونم کمکت کنم؟'),
           position: str(cfg.position, 'right'),
           offsetX: num(cfg.offsetX, 22),
           // روی موبایل دکمه بالای منوی پایین شناور قرار می‌گیرد
@@ -90,7 +90,6 @@ export default function NotifBot() {
           tip: bool(cfg.tip, true),
           phone: str(cfg.phone, ''),
           whatsapp: str(cfg.whatsapp, ''),
-          booking: bool(cfg.booking, false),
           live: bool(cfg.live, false),
           liveOnline: bool(cfg.liveOnline, false),
           liveOffline: str(cfg.liveOffline, ''),

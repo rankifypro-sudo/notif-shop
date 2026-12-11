@@ -7,7 +7,7 @@ import {
   LayoutDashboard, Package, ShoppingCart, FileText,
   Image, Users, Settings, Bell, ChevronLeft, ChevronDown,
   TrendingUp, Tag, LogOut, Menu, X, FolderTree,
-  PenSquare, Megaphone, PlusCircle,
+  PenSquare, Megaphone, PlusCircle, BaggageClaim,
 } from 'lucide-react';
 
 interface NavItem { label: string; icon: any; to: string; }
@@ -43,6 +43,7 @@ const navEntries: NavEntry[] = [
   { label: 'پروموشن', icon: Megaphone, to: '/admin/promos' },
   { label: 'تحلیل فروش', icon: TrendingUp, to: '/admin/analytics' },
   { label: 'CRM مشتریان', icon: Users, to: '/admin/crm' },
+  { label: 'فروشندهٔ بی‌نظیر', icon: BaggageClaim, to: '/admin/notifbot' },
   { label: 'کاربران', icon: Users, to: '/admin/users' },
   { label: 'تنظیمات', icon: Settings, to: '/admin/settings' },
 ];
