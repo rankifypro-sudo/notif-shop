@@ -53,6 +53,8 @@ export default function ProductCarousel({
           grabCursor={true}
           centeredSlides={true}
           loop={true}
+          preventClicks={false}
+          preventClicksPropagation={false}
           speed={820}
           mousewheel={{ forceToAxis: true, sensitivity: 0.8 }}
           keyboard={{ enabled: true }}

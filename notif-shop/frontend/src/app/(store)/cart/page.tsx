@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -41,12 +41,27 @@ export default function CartPage() {
     return subscribeCart(update);
   }, []);
 
+
   const total = cartTotal(items);
   const discountAmount = appliedDiscount?.discount_amount ?? 0;
   const effectiveTotal = Math.max(0, total - discountAmount);
   const freeShipping = effectiveTotal >= 2_000_000;
   const totalQty = cartCount(items);
   const itemsFingerprint = items.map((i) => `${i.id}:${i.quantity}`).join(',');
+
+  // کد تخفیفی که در صفحهٔ محصول ثبت شده → اعمال خودکار پس از بارگذاری سبد
+  const autoDiscountDone = useRef(false);
+  useEffect(() => {
+    if (!hydrated || autoDiscountDone.current) return;
+    let code: string | null = null;
+    try { code = localStorage.getItem('notif_discount_code'); } catch { /* ignore */ }
+    if (!code || total <= 0) return;
+    autoDiscountDone.current = true;
+    api.validateDiscount(code, total)
+      .then((res) => setAppliedDiscount(res))
+      .catch(() => { try { localStorage.removeItem('notif_discount_code'); } catch { /* ignore */ } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, total]);
 
   const primaryItem = useMemo(
     () => items.find((i) => i.categorySlug) ?? items[0],
@@ -122,6 +137,7 @@ export default function CartPage() {
   };
 
   const removeDiscount = () => {
+    try { localStorage.removeItem('notif_discount_code'); } catch { /* ignore */ }
     setAppliedDiscount(null);
     setDiscountError(null);
   };
@@ -141,6 +157,7 @@ export default function CartPage() {
       });
       setOrderNumber(res.order_number ?? String(res.id));
       setFinalPaid(res.total_amount ?? effectiveTotal);
+      try { localStorage.removeItem('notif_discount_code'); } catch { /* ignore */ }
       clearCart();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'ثبت سفارش ناموفق بود؛ دوباره تلاش کنید');

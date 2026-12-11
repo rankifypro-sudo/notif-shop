@@ -76,32 +76,6 @@ body {
   font-weight: 900;
 }
 
-/* Hero slider arrows — کوچک، شیشه‌ای و شیک */
-.hero-swiper .swiper-button-next,
-.hero-swiper .swiper-button-prev {
-  width: 30px !important;
-  height: 30px !important;
-  background: rgba(255, 255, 255, 0.66) !important;
-  border: 1px solid rgba(255, 255, 255, 0.5) !important;
-  backdrop-filter: blur(14px);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22) !important;
-  transition: all 0.28s cubic-bezier(0.4, 0, 0.2, 1) !important;
-}
-
-.hero-swiper .swiper-button-next:hover,
-.hero-swiper .swiper-button-prev:hover {
-  background: rgba(255, 255, 255, 0.92) !important;
-  transform: scale(1.12) !important;
-  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.3) !important;
-  border-color: rgba(255, 255, 255, 0.8) !important;
-}
-
-.hero-swiper .swiper-button-next::after,
-.hero-swiper .swiper-button-prev::after {
-  font-size: 11px !important;
-  font-weight: 900;
-  color: #0f766e;
-}
 
 /* Product carousel arrows */
 .product-3d-swiper .swiper-button-next,
@@ -265,8 +239,6 @@ body {
     padding-bottom: 90px;
   }
 
-  .hero-swiper .swiper-button-next,
-  .hero-swiper .swiper-button-prev,
   .product-3d-swiper .swiper-button-next,
   .product-3d-swiper .swiper-button-prev {
     width: 26px !important;
