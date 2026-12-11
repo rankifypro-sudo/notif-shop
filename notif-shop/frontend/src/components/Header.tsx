@@ -229,18 +229,7 @@ export default function Header() {
               فروشگاه
             </Link>
 
-            {/* تب هات‌سیل — جذاب و آتشین */}
-            <Link
-              href="/products?discounted=1"
-              className="relative inline-flex items-center gap-1.5 font-black text-[12px] text-white bg-gradient-to-l from-orange-600 via-red-500 to-rose-500 rounded-full pl-4 pr-3 py-2 shadow-lg shadow-red-500/30 hover:shadow-xl hover:shadow-orange-500/40 hover:scale-105 active:scale-95 transition-all duration-200 overflow-hidden group/hs"
-            >
-              <span className="absolute inset-0 bg-gradient-to-l from-yellow-400/0 via-white/25 to-yellow-400/0 -translate-x-full group-hover/hs:translate-x-full transition-transform duration-700" />
-              <Flame size={14} className="relative text-yellow-300 fill-yellow-400 animate-pulse" />
-              <span className="relative">هات‌سیل</span>
-              <span className="relative text-[8px] font-bold bg-white/25 rounded-full px-1.5 py-0.5 leading-none">ویژه</span>
-            </Link>
-
-            <Link href="/blog" className={`hover:text-teal-600 transition-colors relative after:absolute after:bottom-[-4px] after:right-0 after:h-0.5 after:bg-teal-500 after:transition-all ${pathname.startsWith('/blog') ? 'text-teal-600 after:w-full' : 'after:w-0 hover:after:w-full'}`}>
+<Link href="/blog" className={`hover:text-teal-600 transition-colors relative after:absolute after:bottom-[-4px] after:right-0 after:h-0.5 after:bg-teal-500 after:transition-all ${pathname.startsWith('/blog') ? 'text-teal-600 after:w-full' : 'after:w-0 hover:after:w-full'}`}>
               وبلاگ
             </Link>
             <Link href="/about" className={`hover:text-teal-600 transition-colors relative after:absolute after:bottom-[-4px] after:right-0 after:h-0.5 after:bg-teal-500 after:transition-all ${pathname === '/about' ? 'text-teal-600 after:w-full' : 'after:w-0 hover:after:w-full'}`}>
@@ -361,13 +350,7 @@ export default function Header() {
               صفحه اصلی
             </Link>
 
-            {/* هات‌سیل موبایل */}
-            <Link href="/products?discounted=1" onClick={() => setMenuOpen(false)}
-              className="py-2.5 px-4 rounded-xl font-black text-white bg-gradient-to-l from-orange-600 via-red-500 to-rose-500 flex items-center gap-2 shadow-md shadow-red-500/25">
-              <Flame size={16} className="text-yellow-300 fill-yellow-400" /> هات‌سیل <span className="text-[9px] bg-white/25 rounded-full px-2 py-0.5 mr-auto">ویژه</span>
-            </Link>
-
-            {/* دسته‌بندی‌ها در موبایل */}
+{/* دسته‌بندی‌ها در موبایل */}
             <div className="pt-1">
               <p className="px-4 text-[10px] font-black text-gray-400 mb-1.5 flex items-center gap-1"><LayoutGrid size={11} /> دسته‌بندی‌ها</p>
               <div className="grid grid-cols-3 gap-2 px-1">

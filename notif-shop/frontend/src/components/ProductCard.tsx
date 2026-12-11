@@ -44,8 +44,29 @@ export default function ProductCard({ product }: ProductCardProps) {
     window.setTimeout(() => setAdded(false), 1500);
   };
 
+  // کلیک روی هر جای کارت (به‌جز دکمه‌ها/لینک‌ها) → صفحهٔ محصول
+  const onCardClick = (e: React.MouseEvent) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('a, button, input, select, textarea, label')) return;
+    router.push(detailHref);
+  };
+  const onCardKeyDown = (e: React.KeyboardEvent) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      router.push(detailHref);
+    }
+  };
+
   return (
-    <div className="product-card relative bg-white/95 rounded-[22px] overflow-hidden border border-white/80 ring-1 ring-gray-100/70 group shadow-[0_6px_22px_rgba(15,23,42,0.05)]">
+    <div
+      className="product-card relative bg-white/95 rounded-[22px] overflow-hidden border border-white/80 ring-1 ring-gray-100/70 group shadow-[0_6px_22px_rgba(15,23,42,0.05)] cursor-pointer"
+      onClick={onCardClick}
+      onKeyDown={onCardKeyDown}
+      role="link"
+      tabIndex={0}
+      aria-label={product.name}
+    >
 
       {/* ===== Image Section ===== */}
       <div className="relative h-44 sm:h-52 overflow-hidden bg-gradient-to-br from-gray-50 to-gray-100">

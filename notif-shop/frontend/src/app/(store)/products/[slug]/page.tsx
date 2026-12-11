@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
   Star, ShoppingCart, Heart, Loader2, Check, Truck, ShieldCheck, RotateCcw, Minus, Plus, ArrowRight,
-  FileText, ListChecks, ChevronDown, ChevronUp, Cpu,
+  FileText, ListChecks, ChevronDown, ChevronUp, Cpu, TicketPercent,
 } from 'lucide-react';
 import { products as fallbackProducts, formatPrice, type Product } from '@/data';
 import { api, mapApiProduct, type ApiProduct } from '@/lib/api';
@@ -30,7 +30,43 @@ export default function ProductDetailPage() {
   const [descExpanded, setDescExpanded] = useState(false);
   const [similarProducts, setSimilarProducts] = useState<Product[]>([]);
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
+  // کد تخفیف
+  const [discountInput, setDiscountInput] = useState('');
+  const [discountBusy, setDiscountBusy] = useState(false);
+  const [discountError, setDiscountError] = useState<string | null>(null);
+  const [appliedCode, setAppliedCode] = useState<string | null>(null);
   const detailsRef = useRef<HTMLDivElement>(null);
+
+  // اگر قبلاً کد تخفیف ثبت شده، نشان بده
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('notif_discount_code');
+      if (saved) setAppliedCode(saved);
+    } catch { /* ignore */ }
+  }, []);
+
+  const applyDiscountCode = async () => {
+    const code = discountInput.trim().toUpperCase();
+    if (!code) { setDiscountError('کد تخفیف را وارد کنید'); return; }
+    setDiscountBusy(true);
+    setDiscountError(null);
+    try {
+      const base = (product?.price ?? 0) * Math.max(1, qty);
+      const res = await api.validateDiscount(code, base);
+      try { localStorage.setItem('notif_discount_code', res.code ?? code); } catch { /* ignore */ }
+      setAppliedCode(res.code ?? code);
+      setDiscountInput('');
+    } catch (err) {
+      setDiscountError(err instanceof Error ? err.message : 'کد تخفیف نامعتبر است');
+    } finally {
+      setDiscountBusy(false);
+    }
+  };
+  const removeDiscountCode = () => {
+    try { localStorage.removeItem('notif_discount_code'); } catch { /* ignore */ }
+    setAppliedCode(null);
+    setDiscountError(null);
+  };
 
   const scrollToDetails = (tab: 'desc' | 'specs') => {
     setActiveTab(tab);
@@ -280,6 +316,50 @@ export default function ProductDetailPage() {
               >
                 <Heart size={20} className={isFav ? 'fill-red-500' : ''} />
               </button>
+            </div>
+
+            {/* باکس کد تخفیف */}
+            <div className="mt-5 rounded-2xl border-2 border-dashed border-amber-200 bg-gradient-to-l from-amber-50/80 to-orange-50/50 px-4 py-3">
+              <label htmlFor="pdp-discount-code" className="flex items-center gap-2 text-[11px] font-black text-amber-800 mb-2">
+                <TicketPercent size={15} className="text-amber-600" /> کد تخفیف دارید؟
+              </label>
+              {appliedCode ? (
+                <div className="flex items-center justify-between gap-2 bg-white border border-emerald-200 rounded-xl px-3 py-2.5">
+                  <span className="flex items-center gap-2 text-[11px] font-black text-emerald-800 min-w-0">
+                    <Check size={14} className="shrink-0" />
+                    <span className="truncate">کد «{appliedCode}» ثبت شد — هنگام تسویه خودکار اعمال می‌شود</span>
+                  </span>
+                  <button onClick={removeDiscountCode} className="text-[10px] font-bold text-red-500 hover:text-red-700 underline underline-offset-2 shrink-0">
+                    حذف کد
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <input
+                    id="pdp-discount-code"
+                    value={discountInput}
+                    onChange={(e) => { setDiscountInput(e.target.value.toUpperCase()); setDiscountError(null); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') applyDiscountCode(); }}
+                    placeholder="مثلاً NOTIF20"
+                    dir="ltr"
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="flex-1 min-w-0 bg-white border border-amber-200 rounded-xl px-3 py-2.5 text-xs font-bold tracking-widest placeholder:tracking-normal placeholder:text-gray-400 focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200/60 uppercase"
+                  />
+                  <button
+                    onClick={applyDiscountCode}
+                    disabled={discountBusy}
+                    className="shrink-0 h-[42px] inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white text-[11px] font-black px-4 rounded-xl transition-colors shadow-sm shadow-amber-500/30"
+                  >
+                    {discountBusy ? <Loader2 size={14} className="animate-spin" /> : <TicketPercent size={14} />}
+                    اعمال کد
+                  </button>
+                </div>
+              )}
+              {discountError && <p className="mt-2 text-[10px] font-bold text-red-600">{discountError}</p>}
+              {!appliedCode && !discountError && (
+                <p className="mt-1.5 text-[9px] text-amber-700/70">کد تخفیف را اینجا بزنید؛ موقع تسویه همانجا هم موجود است و خودکار اعمال می‌شود.</p>
+              )}
             </div>
 
             {/* مزایا */}
