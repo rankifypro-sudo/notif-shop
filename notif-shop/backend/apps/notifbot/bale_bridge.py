@@ -158,11 +158,20 @@ def handle_update(update: dict) -> None:
     if not chat:
         return
 
-    # ۲) پیام ادمین‌ها — پاسخ به گفتگوی زندهٔ سایت / دستورات
+    # ۲) مشتری عادی /start یا /help می‌زند → خوش‌آمد مشتری (نه راهنمای ادمین)
+    #    (کشف Chat ID برای ادمین‌ها همیشه با دستور /id انجام می‌شود)
+    text_pre = str(m.get("text") or "").strip()
+    frm_pre = str(((m.get("from") or {}).get("id")) or "")
+    if re.fullmatch(r"/(start|help)(@\w+)?", text_pre, re.I) and not live.is_admin(live.CHANNEL_BALE, chat, frm_pre):
+        if ns.bale_bot_ready():
+            welcome(chat)
+        return
+
+    # ۳) پیام ادمین‌ها — پاسخ به گفتگوی زندهٔ سایت / دستورات
     if live.handle_admin_message(m, live.CHANNEL_BALE):
         return
 
-    # ۳) ربات خاموش است — به مشتری پاسخ نده (ادمین‌ها پیام گرفتند)
+    # ۴) ربات خاموش است — به مشتری پاسخ نده (ادمین‌ها پیام گرفتند)
     if not ns.bale_bot_ready():
         return
 
