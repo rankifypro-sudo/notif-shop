@@ -190,7 +190,7 @@ def handle_admin_message(m: dict, channel: str) -> bool:
         say(channel, chat,
             f"شناسهٔ این گفتگو (Chat ID):\n{chat}"
             + (f"\nشناسهٔ شما: {frm}" if frm and frm != chat else "")
-            + f"\n\nاین عدد را در پنل مدیریت «نوتیف بات ← گفتگوی زنده ({'تلگرام' if channel == CHANNEL_TG else 'بله'})» در بخش «شناسهٔ ادمین‌ها» وارد کنید.",
+            + f"\n\nاین عدد را در پنل مدیریت «فروشندهٔ بی‌نظیر ← گفتگوی زنده ({'تلگرام' if channel == CHANNEL_TG else 'بله'})» در بخش «شناسهٔ ادمین‌ها» وارد کنید.",
             mid)
         return True
 
