@@ -94,7 +94,6 @@ python manage.py runserver 0.0.0.0:8000
 | `BALE_BOT_TOKEN` | — | توکن ربات بله (از @botfather بله) — بدون آن، پیام‌ها در کنسول/لاگ چاپ می‌شوند |
 | `BALE_API_BASE` | `https://tapi.bale.ai` | مبنای API بله |
 | `BALE_ORDER_CHAT_ID` | — | شناسهٔ چت هدف ربات سفارش‌ها (برای سفارش‌های جدید/لغوشده) |
-| `BALE_SUPPORT_CHAT_ID` | — | شناسهٔ چت پشتیبانی سایت (برای پیام‌های «پشتیبان آنلاین» سایت) |
 
 نکته: `chat_id` چت‌های گروهی در بله منفی است؛ بعد از افزودن ربات به گروه، با ارسال یک پیام و صدا زدن `getUpdates` شناسه را پیدا کنید.
 
@@ -106,20 +105,29 @@ python manage.py runserver 0.0.0.0:8000
 - دو کد نمونه با `seed_demo` ساخته می‌شوند: `NOTAF10` (۱۰٪) و `NOTAF100K` (۱۰۰ هزار تومان، حداقل سبد ۵۰۰ هزار).
 - تست‌ها: `apps/orders/tests/test_orders.py` (اعمال درصد/مبلغ، رد کد نامعتبر، حداقل سبد، endpoint اعتبارسنجی).
 
-### چت سایت (دو تب)
+### نوتیف بات (دستیار هوشمند فروشگاه)
+چت هوش مصنوعی/پشتیبانی قدیمی (`/crm/chat/*`) **به‌طور کامل حذف شد**؛ جای آن را اپ مستقل `notifbot` گرفته که پورت بومی همان ویجت «نوتیف بات» است (Shadow DOM + بک‌اند Django):
+
 | مسیر | شرح |
 |------|-----|
-| `POST /crm/chat/ai` | تب «دستیار هوشمند» — پاسخ از GapGPT (سازگار با OpenAI، کلید فقط در سرور) |
-| `POST /crm/chat/support` | تب «پشتیبان آنلاین» — پیام به چت بلهٔ پشتیبانی؛ `reply_to` پاسخ‌ها به سایت برمی‌گردد |
-| `GET /crm/chat/messages?session_key=…&channel=ai\|support` | تاریخچهٔ پیام‌های همان نشست (+ `support_online`) |
+| `GET /notifbot/config` | پیکربندی عمومی ویجت (رنگ/آیکون/موقعیت/فلگ رزرو و گفتگوی زنده) — بدون راز |
+| `POST /notifbot/chat` | گفتگو با موتور قوانین + RAG (دانش محصولات/بلاگ) و اختیاری LLM — نرخ‌محدود per-IP |
+| `POST /notifbot/feedback` | ثبت بازخورد 👍/👎 |
+| `GET /notifbot/health` | سلامت موتور (ادمین) |
+| `POST /notifbot/live/start` `POST /notifbot/live/send` `GET /notifbot/live/poll` | گفتگوی زنده با ادمین (پل تلگرام) |
+| `POST /notifbot/telegram/webhook` | وب‌هوک ربات تلگرام (بررسی `X-Telegram-Bot-Api-Secret-Token`) |
+| `GET/PUT /notifbot/admin/*` | آمار، همگام‌سازی دانش، رزروها، سرنخ‌ها، لاگ گفتگوها، تست LLM، ثبت وب‌هوک تلگرام (ادمین) |
 
-| متغیر | پیش‌فرض | توضیح |
+| متغیر/تنظیم | پیش‌فرض | توضیح |
 |-------|---------|-------|
-| `GAPGPT_API_KEY` | — | کلید GapGPT — بدون آن، پاسخ fallback فارسی برمی‌گردد و تست‌ها سبز می‌مانند |
-| `GAPGPT_BASE_URL` | `https://api.gapgpt.app/v1` | مبنای API (سازگار با OpenAI) |
-| `GAPGPT_MODEL` | `gpt-4o-mini` | نام مدل |
+| `notifbot_enabled` | `true` | کلید اصلی ویجت (قابل‌ویرایش از تنظیمات → تب «نوتیف بات») |
+| `notifbot_icon` | `bot` | آیکون دکمه (پیکر ۱۶ آیکونی در همان تب) |
+| `notifbot_api_key` | خالی | کلید LLM سازگار با OpenAI (فقط پاسخ‌های هوشمند؛ رزرو/لغو/تماس بدون LLM کار می‌کنند) |
+| `notifbot_tg_token` | خالی | توکن ربات تلگرام ادمین (گفتگوی زنده) — هرگز عمومی نمی‌شود |
+| `notifbot_booking` | خالی | JSON تنظیمات نوبت‌دهی (روز/ساعت کاری، ظرفیت، خدمات) — با `PUT /notifbot/admin/bookings/cfg/save` |
 
-تاریخچهٔ پیام‌ها در `chat_sessions`/`chat_messages` (اپ CRM) نگه‌داری می‌شود؛ offset پاسخ‌های بله در `chat_state` ذخیره می‌شود.
+دانش ویجت با `python manage.py notifbot_sync` از روی محصولات/بلاگ ساخته می‌شود (BM25 + تکه‌بندی خودکار).
+مدل‌ها در `notifbot_*` (booking/lead/chatlog/kbchunk/livevisitor/livemessage/livemap) — اپ CRM دیگر جدولی برای چت ندارد (migration `crm.0003` جداول را حذف می‌کند).
 
 ### مشخصات فنی محصول (specs)
 - فیلد جدید `Product.specs` (JSON): `[{"name": "حافظه داخلی", "value": "۲۵۶ گیگابایت"}]` — در `GET /products/<slug>` و `POST/PUT /products` پذیرفته می‌شود.
@@ -151,7 +159,8 @@ pytest                 # ۵۴ تست؛ دیتابیس تست ایزولهٔ pyte
 | banners | `GET /banners` (ادمین)، `GET /banners/active?placement=…` (عمومی)، مدیریت، `POST {id}/click`/`impression` (عمومی)، `PATCH {id}/toggle`، `PATCH /reorder` |
 | promos | `GET /promos` (ادمین)، `GET /promos/active` (عمومی)، مدیریت + `PATCH {id}/toggle`، `GET/POST /promos/codes`، `PUT/DELETE /promos/codes/{id}`، `PATCH /promos/codes/{id}/toggle` (ادمین کد تخفیف)، `POST /promos/codes/validate` (عمومی) |
 | blog | `GET/POST /blog/posts`، `GET /blog/posts/slug/{slug}` (+ شمارندهٔ بازدید)، `GET/POST /blog/categories`، `/blog/tags` |
-| crm | `GET/POST /crm/customers`، `notes`، `stats` — فقط ادمین؛ **به‌اضافهٔ چت عمومی:** `POST /crm/chat/ai`، `POST /crm/chat/support`، `GET /crm/chat/messages` |
+| crm | `GET/POST /crm/customers`، `notes`، `stats` — فقط ادمین (چت حذف شد؛ ببینید «نوتیف بات») |
+| notifbot | `GET /notifbot/config`، `POST /notifbot/chat`، `POST /notifbot/feedback`، `live/*`، `telegram/webhook` (عمومی) + `/notifbot/admin/*` (ادمین) |
 | dashboard | `GET /dashboard/stats`، `sales-chart` (۱۲ ماه شمسی محاسبه‌شده از orders؛ لغوشده‌ها حذف)، `category-sales` (سهم فروش دسته‌ها از order_items)، `top-products` (۵ تای پرفروش از order_items) |
 | seo | `POST /seo/analyze` (عمومی) |
 

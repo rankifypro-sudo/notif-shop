@@ -1,10 +1,8 @@
 """API مدیریت ارتباط با مشتری (CRM) — همه endpointها فقط برای ادمین."""
 from rest_framework import status
-from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
-from rest_framework.permissions import AllowAny
 from apps.common.permissions import IsAdminRole
 from apps.crm import services
 from apps.crm.serializers import (
@@ -64,46 +62,3 @@ def customer_notes(request, customer_id: int):
 @permission_classes([IsAdminRole])
 def crm_stats(request):
     return Response(services.crm_stats())
-
-
-# ─── چت سایت (عمومی) ───────────────────────────────────────
-from apps.crm import chat as chat_service
-
-
-class _ChatSerializer(serializers.Serializer):
-    session_key = serializers.CharField(max_length=64)
-    message = serializers.CharField(max_length=1500)
-    name = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
-    phone = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
-
-
-@api_view(["POST"])
-@permission_classes([AllowAny])
-def chat_ai(request):
-    """POST /crm/chat/ai — پیام به دستیار فروش هوشمند (GapGPT)."""
-    serializer = _ChatSerializer(data=request.data)
-    serializer.is_valid(raise_exception=True)
-    data = serializer.validated_data
-    result = chat_service.send_ai(data["session_key"], data["message"])
-    return Response({**result, "messages": chat_service.list_messages(data["session_key"], "ai")})
-
-
-@api_view(["POST"])
-@permission_classes([AllowAny])
-def chat_support(request):
-    """POST /crm/chat/support — پیام به پشتیبان آنلاین (پل بله)."""
-    serializer = _ChatSerializer(data=request.data)
-    serializer.is_valid(raise_exception=True)
-    data = serializer.validated_data
-    result = chat_service.send_support(data["session_key"], data["message"], data.get("name", ""), data.get("phone", ""))
-    return Response({**result, "messages": chat_service.list_messages(data["session_key"], "support")})
-
-
-@api_view(["GET"])
-@permission_classes([AllowAny])
-def chat_messages(request):
-    """GET /crm/chat/messages?session_key=…&channel=ai|support — تاریخچه + sync بله."""
-    session_key = request.query_params.get("session_key", "")
-    channel = request.query_params.get("channel", "ai")
-    messages = chat_service.list_messages(session_key, channel)
-    return Response({"messages": messages, "support_online": chat_service.support_configured()})

@@ -1,11 +1,31 @@
 "use client";
 
 import { useEffect, useRef, useState } from 'react';
-import { Save, Store, Globe, Truck, CreditCard, Bell, Palette, MapPin, Image as ImageIcon, Info, Loader2, Percent, Timer, Trash2, Eye, EyeOff, Landmark, Wallet } from 'lucide-react';
+import { Save, Store, Globe, Truck, CreditCard, Bell, Palette, MapPin, Image as ImageIcon, Info, Loader2, Percent, Timer, Trash2, Eye, EyeOff, Landmark, Wallet, Bot, MessageCircle, Headset, ShoppingBag, Phone, Star, Zap, Heart, Smile, Rocket, Send, Gift, Crown, Sparkles, ShoppingCart, Check } from 'lucide-react';
 import { api, uploadImage } from '@/lib/api';
 import { isoToShamsi, isoToShamsiDateTime, shamsiToIso, shamsiDateTimeToIso, todayShamsi } from '@/lib/jalali';
 
-type Tab = 'general' | 'seo' | 'social' | 'shipping' | 'payment' | 'contact' | 'about' | 'discount' | 'notiftime' | 'notifications' | 'appearance';
+type Tab = 'general' | 'seo' | 'social' | 'shipping' | 'payment' | 'contact' | 'about' | 'discount' | 'notiftime' | 'notifications' | 'appearance' | 'notifbot';
+
+// آیکون‌های قابل انتخاب برای نوتیف بات (کلید = مقدار notifbot_icon)
+const NOTIFBOT_ICONS: { key: string; label: string; paths: string }[] = [
+  { key: 'bot', label: 'ربات', paths: '<rect x="4" y="9.5" width="16" height="10.5" rx="4"/><path d="M12 9.5V6.5"/><circle cx="12" cy="4.6" r="1.1"/><path d="M10.2 16.6h3.6"/>' },
+  { key: 'bell', label: 'زنگوله', paths: '<path d="M18 8.5a6 6 0 0 0-12 0c0 6.5-2.8 8.5-2.8 8.5h17.6S18 15 18 8.5"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/>' },
+  { key: 'message', label: 'حباب پیام', paths: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 6 8.38 8.38 0 0 1-3.8-.9L3 21l1.6-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 6-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>' },
+  { key: 'headset', label: 'هدست پشتیبانی', paths: '<path d="M4 16v-3a8 8 0 0 1 16 0v3"/><path d="M20 18.5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-2.5a2 2 0 0 1 2-2h3zM4 18.5a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-2.5a2 2 0 0 0-2-2H4z"/>' },
+  { key: 'bag', label: 'کیف خرید', paths: '<path d="M6.2 8h11.6l1.3 12.2a2 2 0 0 1-2 2.1H6.9a2 2 0 0 1-2-2.1L6.2 8z"/><path d="M9 11.5V6.5a3 3 0 0 1 6 0v5"/>' },
+  { key: 'phone', label: 'تلفن', paths: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 11.91a16 16 0 0 0 6 6l3.27-1.27a2 2 0 0 1 2.11.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>' },
+  { key: 'star', label: 'ستاره', paths: '<path d="M12 2.5l2.95 5.97 6.55.95-4.75 4.63 1.12 6.55L12 17.9l-5.87 3.1 1.12-6.55L2.5 9.42l6.55-.95L12 2.5z"/>' },
+  { key: 'zap', label: 'برق', paths: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>' },
+  { key: 'heart', label: 'قلب', paths: '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 4.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>' },
+  { key: 'smile', label: 'خندو', paths: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.2s1.4 1.8 3.5 1.8 3.5-1.8 3.5-1.8"/><path d="M9.2 9.3h.01M14.8 9.3h.01"/>' },
+  { key: 'rocket', label: 'موشک', paths: '<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>' },
+  { key: 'send', label: 'ارسال', paths: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>' },
+  { key: 'gift', label: 'هدیه', paths: '<rect x="3" y="8" width="18" height="4"/><path d="M5 12v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/><path d="M12 8v14"/><path d="M12 8s-1.5-4.5-5-4.5a2.6 2.6 0 0 0 0 5.2h5M12 8s1.5-4.5 5-4.5a2.6 2.6 0 0 1 0 5.2h-5"/>' },
+  { key: 'crown', label: 'تاج', paths: '<path d="M4 17h16"/><path d="M5 16 3.5 7.5 9.5 12 12 4.5 14.5 12 20.5 7.5 19 16z"/>' },
+  { key: 'sparkles', label: 'جرقه', paths: '<path d="M11 4l1.75 5.35L18.1 11.1l-5.35 1.75L11 18.2l-1.75-5.35L3.9 11.1l5.35-1.75L11 4z"/><path d="M19 3l.6 1.8 1.8.6-1.8.6L19 7.8l-.6-1.8-1.8-.6 1.8-.6L19 3z"/>' },
+  { key: 'cart', label: 'سبد خرید', paths: '<circle cx="9.5" cy="20" r="1.5"/><circle cx="16.5" cy="20" r="1.5"/><path d="M2.5 4h2.6l2.3 12.4a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.6L20.9 8H6"/>' },
+];
 
 export default function SettingsPage() {
   const [tab, setTab] = useState<Tab>('general');
@@ -94,6 +114,23 @@ export default function SettingsPage() {
   // لوگوی سایت (persisted)
   const [siteLogo, setSiteLogo] = useState('');
 
+  // نوتیف بات (persisted)
+  const [nbEnabled, setNbEnabled] = useState(true);
+  const [nbBotName, setNbBotName] = useState('نوتیف بات');
+  const [nbTitle, setNbTitle] = useState('نوتیف بات');
+  const [nbSubtitle, setNbSubtitle] = useState('دستیار هوشمند فروشگاه نوتیف');
+  const [nbColor, setNbColor] = useState('#008B72');
+  const [nbIcon, setNbIcon] = useState('bot');
+  const [nbWelcome, setNbWelcome] = useState('');
+  const [nbPosition, setNbPosition] = useState<'right' | 'left'>('right');
+  const [nbOffsetX, setNbOffsetX] = useState('22');
+  const [nbOffsetY, setNbOffsetY] = useState('22');
+  const [nbHideMobile, setNbHideMobile] = useState(false);
+  const [nbTipEnabled, setNbTipEnabled] = useState(true);
+  const [nbExclude, setNbExclude] = useState('');
+  const [nbPhone, setNbPhone] = useState('');
+  const [nbWhatsapp, setNbWhatsapp] = useState('');
+
   const fileRef = useRef<HTMLInputElement>(null);
   const uploadTarget = useRef<'contact' | 'about' | 'logo'>('contact');
 
@@ -136,6 +173,21 @@ export default function SettingsPage() {
         if (s.notif_time_title) setNtTitle(String(s.notif_time_title));
         if (s.notif_time_end) setNtEnd(isoToShamsiDateTime(String(s.notif_time_end)));
         if (s.site_logo != null) setSiteLogo(String(s.site_logo));
+        if (typeof s.notifbot_enabled === 'boolean') setNbEnabled(s.notifbot_enabled);
+        if (s.notifbot_bot_name != null) setNbBotName(String(s.notifbot_bot_name));
+        if (s.notifbot_title != null) setNbTitle(String(s.notifbot_title));
+        if (s.notifbot_subtitle != null) setNbSubtitle(String(s.notifbot_subtitle));
+        if (s.notifbot_color != null) setNbColor(String(s.notifbot_color));
+        if (s.notifbot_icon != null) setNbIcon(String(s.notifbot_icon));
+        if (s.notifbot_welcome != null) setNbWelcome(String(s.notifbot_welcome));
+        if (s.notifbot_position === 'left' || s.notifbot_position === 'right') setNbPosition(s.notifbot_position);
+        if (s.notifbot_offset_x != null) setNbOffsetX(String(s.notifbot_offset_x));
+        if (s.notifbot_offset_y != null) setNbOffsetY(String(s.notifbot_offset_y));
+        if (typeof s.notifbot_hide_mobile === 'boolean') setNbHideMobile(s.notifbot_hide_mobile);
+        if (typeof s.notifbot_tip_enabled === 'boolean') setNbTipEnabled(s.notifbot_tip_enabled);
+        if (s.notifbot_exclude != null) setNbExclude(String(s.notifbot_exclude));
+        if (s.notifbot_phone != null) setNbPhone(String(s.notifbot_phone));
+        if (s.notifbot_whatsapp != null) setNbWhatsapp(String(s.notifbot_whatsapp));
       })
       .catch(() => setLoadError('بارگذاری تنظیمات از سرور ممکن نشد؛ مقادیر پیش‌فرض نمایش داده می‌شود.'));
     return () => { cancelled = true; };
@@ -231,6 +283,21 @@ export default function SettingsPage() {
         torobpay_enabled: torobpayEnabled,
         torobpay_token: torobpayToken.trim(),
         torobpay_sheba: normSheba ? (normSheba.startsWith('IR') ? normSheba : `IR${normSheba}`) : '',
+        notifbot_enabled: nbEnabled,
+        notifbot_bot_name: nbBotName.trim() || 'نوتیف بات',
+        notifbot_title: nbTitle.trim() || 'نوتیف بات',
+        notifbot_subtitle: nbSubtitle.trim(),
+        notifbot_color: /^#[0-9a-f]{6}$/i.test(nbColor.trim()) ? nbColor.trim().toUpperCase() : '#008B72',
+        notifbot_icon: nbIcon,
+        notifbot_welcome: nbWelcome.trim(),
+        notifbot_position: nbPosition,
+        notifbot_offset_x: Math.max(0, Math.min(200, Number(nbOffsetX) || 0)),
+        notifbot_offset_y: Math.max(0, Math.min(200, Number(nbOffsetY) || 0)),
+        notifbot_hide_mobile: nbHideMobile,
+        notifbot_tip_enabled: nbTipEnabled,
+        notifbot_exclude: nbExclude,
+        notifbot_phone: nbPhone.trim(),
+        notifbot_whatsapp: nbWhatsapp.trim(),
       });
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
@@ -253,6 +320,7 @@ export default function SettingsPage() {
     { id: 'notiftime', label: 'نوتیف تایم', icon: Timer },
     { id: 'appearance', label: 'ظاهر', icon: Palette },
     { id: 'notifications', label: 'پیامک / اعلان‌ها', icon: Bell },
+    { id: 'notifbot', label: 'نوتیف بات', icon: Bot },
   ];
 
   const I = ({ value, onChange, placeholder, dir, type = 'text' }: any) => (
@@ -660,6 +728,124 @@ export default function SettingsPage() {
               className="inline-flex items-center gap-2 text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-100 rounded-xl px-4 py-2.5 transition-colors">
               <Trash2 size={14} /> غیرفعال‌کردن نوتیف تایم
             </button>
+          </div>
+        </>)}
+
+        {tab === 'notifbot' && (<>
+          <h3 className="font-black text-gray-700 border-b border-gray-100 pb-3">🤖 نوتیف بات — دستیار هوشمند فروشگاه</h3>
+          <p className="text-xs text-gray-500 leading-6">دستیار گفتگوی هوشمند سایت با همان ظاهر و رفتار «نوتیف بات». با «ذخیره تنظیمات» تغییرات بلافاصله روی سایت اعمال می‌شود.</p>
+          <Toggle value={nbEnabled} onChange={setNbEnabled} label="فعال‌سازی نوتیف بات در سایت" />
+
+          {/* ── پیش‌نمایش زنده launcher ── */}
+          <div className="rounded-2xl border border-teal-100 bg-gradient-to-l from-teal-50/60 to-emerald-50/40 p-5 flex flex-col sm:flex-row items-center gap-5">
+            <div className="shrink-0 flex flex-col items-center gap-2">
+              <div
+                className="w-16 h-16 rounded-[22px] flex items-center justify-center shadow-lg shadow-emerald-900/20"
+                style={{ background: `linear-gradient(145deg, ${nbColor}, ${nbColor}CC)` }}
+                aria-hidden
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className="w-8 h-8">
+                  <g dangerouslySetInnerHTML={{ __html: (NOTIFBOT_ICONS.find(i => i.key === nbIcon) ?? NOTIFBOT_ICONS[0]).paths }} />
+                </svg>
+              </div>
+              <span className="text-[11px] font-black text-teal-800 bg-white/80 border border-teal-100 rounded-full px-2.5 py-0.5">{nbBotName || 'نوتیف بات'}</span>
+            </div>
+            <div className="text-xs text-gray-600 leading-6 flex-1">
+              <p className="font-black text-gray-700 mb-1">پیش‌نمایش دکمهٔ گفتگو</p>
+              <p>آیکون و رنگ را از بخش‌های پایین انتخاب کنید؛ همین دکمه در گوشهٔ سایت برای مشتریان نمایش داده می‌شود. موقعیت فعلی: <b>{nbPosition === 'right' ? 'راست' : 'چپ'}</b> • آفست: {nbOffsetX}px × {nbOffsetY}px</p>
+            </div>
+          </div>
+
+          {/* ── انتخاب آیکون (پیکر جذاب) ── */}
+          <div>
+            <label className="block text-sm font-bold text-gray-700 mb-2">آیکون دکمهٔ نوتیف بات</label>
+            <div className="grid grid-cols-4 sm:grid-cols-8 gap-2.5">
+              {NOTIFBOT_ICONS.map((ic) => {
+                const selected = nbIcon === ic.key;
+                return (
+                  <button
+                    key={ic.key}
+                    type="button"
+                    onClick={() => setNbIcon(ic.key)}
+                    title={ic.label}
+                    aria-label={ic.label}
+                    aria-pressed={selected}
+                    className={`group relative flex flex-col items-center justify-center gap-1 rounded-2xl border-2 py-2.5 transition-all outline-none focus-visible:ring-2 focus-visible:ring-teal-400 ${selected ? 'border-teal-500 bg-teal-50 shadow-md shadow-teal-500/20 scale-[1.06]' : 'border-gray-100 bg-gray-50/60 hover:border-teal-200 hover:bg-teal-50/50 hover:-translate-y-0.5'}`}
+                  >
+                    <span
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${selected ? 'shadow-inner' : ''}`}
+                      style={{ background: selected ? `linear-gradient(145deg, ${nbColor}, ${nbColor}BB)` : '#e5e7eb' }}
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke={selected ? '#fff' : '#6b7280'} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
+                        <g dangerouslySetInnerHTML={{ __html: ic.paths }} />
+                      </svg>
+                    </span>
+                    <span className={`text-[10px] font-bold leading-4 ${selected ? 'text-teal-700' : 'text-gray-500 group-hover:text-teal-700'}`}>{ic.label}</span>
+                    {selected && (
+                      <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-teal-500 text-white grid place-items-center shadow">
+                        <Check size={12} strokeWidth={3} />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-gray-400 mt-2">آیکون انتخاب‌شده هنگام ذخیرهٔ تنظیمات روی دکمهٔ سایت اعمال می‌شود.</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div><label className="block text-sm font-bold text-gray-700 mb-1.5">نام بات</label><I value={nbBotName} onChange={setNbBotName} placeholder="نوتیف بات" /></div>
+            <div><label className="block text-sm font-bold text-gray-700 mb-1.5">عنوان هدر پنجره</label><I value={nbTitle} onChange={setNbTitle} placeholder="نوتیف بات" /></div>
+            <div><label className="block text-sm font-bold text-gray-700 mb-1.5">زیرعنوان (وضعیت)</label><I value={nbSubtitle} onChange={setNbSubtitle} placeholder="دستیار هوشمند فروشگاه نوتیف" /></div>
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-1.5">رنگ اصلی ویجت</label>
+              <div className="flex items-center gap-2">
+                <input type="color" value={/^#[0-9a-f]{6}$/i.test(nbColor) ? nbColor : '#008B72'} onChange={(e) => setNbColor(e.target.value.toUpperCase())}
+                  className="w-12 h-11 rounded-xl border-2 border-gray-100 bg-white cursor-pointer p-1" aria-label="انتخاب رنگ" />
+                <input value={nbColor} onChange={(e) => setNbColor(e.target.value)} dir="ltr" placeholder="#008B72"
+                  className="flex-1 bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm font-mono uppercase focus:border-teal-400 focus:bg-white focus:outline-none transition-all" />
+              </div>
+            </div>
+          </div>
+
+          <div><label className="block text-sm font-bold text-gray-700 mb-1.5">پیام خوش‌آمد</label>
+            <textarea value={nbWelcome} onChange={e => setNbWelcome(e.target.value)} rows={2} placeholder="سلام 💜 من «نوتیف بات» هستم..."
+              className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm focus:border-teal-400 focus:bg-white focus:outline-none resize-none" />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-1.5">موقعیت دکمه</label>
+              <select value={nbPosition} onChange={(e) => setNbPosition(e.target.value === 'left' ? 'left' : 'right')}
+                className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm focus:border-teal-400 focus:outline-none transition-all text-gray-700">
+                <option value="right">راست (پیش‌فرض — مناسب RTL)</option>
+                <option value="left">چپ</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div><label className="block text-sm font-bold text-gray-700 mb-1.5">آفست افقی (px)</label><I value={nbOffsetX} onChange={setNbOffsetX} type="number" dir="ltr" /></div>
+              <div><label className="block text-sm font-bold text-gray-700 mb-1.5">آفست عمودی (px)</label><I value={nbOffsetY} onChange={setNbOffsetY} type="number" dir="ltr" /></div>
+            </div>
+          </div>
+          <p className="text-[11px] text-gray-400 -mt-3">فاصله از گوشهٔ پایین صفحه؛ حداکثر ۲۰۰ پیکسل. مقدار پیش‌فرض: ۲۲.</p>
+
+          <Toggle value={nbTipEnabled} onChange={setNbTipEnabled} label="نمایش «حباب راهنما» کنار دکمه (بعد از ۶ ثانیه)" />
+          <Toggle value={nbHideMobile} onChange={setNbHideMobile} label="مخفی در موبایل (زیر ۶۴۰ پیکسل)" />
+
+          <div><label className="block text-sm font-bold text-gray-700 mb-1.5">عدم نمایش در این صفحات</label>
+            <textarea value={nbExclude} onChange={e => setNbExclude(e.target.value)} rows={2} dir="ltr" placeholder={'/cart/*\n/checkout'}
+              className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm font-mono focus:border-teal-400 focus:bg-white focus:outline-none resize-none" />
+            <p className="text-[11px] text-gray-400 mt-1">هر خط یک مسیر (مثل <code dir="ltr">/cart/*</code>). ستاره = هر چیزی. این صفحات ویجت نشان داده نمی‌شود.</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div><label className="block text-sm font-bold text-gray-700 mb-1.5">شماره تماس (دکمهٔ تماس)</label><I value={nbPhone} onChange={setNbPhone} dir="ltr" placeholder="0902748429" /></div>
+            <div><label className="block text-sm font-bold text-gray-700 mb-1.5">واتساپ (اختیاری)</label><I value={nbWhatsapp} onChange={setNbWhatsapp} dir="ltr" placeholder="989027484295" /></div>
+          </div>
+
+          <div className="flex items-start gap-2 text-xs text-gray-500 bg-gray-50 rounded-xl px-4 py-3 leading-6">
+            <Info size={14} className="mt-0.5 shrink-0 text-gray-400" />
+            <span>این بخش فقط ظاهر و رفتار ویجت را کنترل می‌کند. نوبت‌دهی، گفتگوی زنده با ادمین و کلید هوش مصنوعی از «پنل نوتیف بات» (بخش ادمین نوتیف بات) مدیریت می‌شوند و این صفحه هرگز توکن‌ها را نمایش نمی‌دهد.</span>
           </div>
         </>)}
 

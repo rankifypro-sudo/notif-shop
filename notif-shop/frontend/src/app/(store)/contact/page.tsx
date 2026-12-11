@@ -158,7 +158,7 @@ export default function ContactPage() {
 
       {/* Map — کلیک روی نقشه → گوگل‌مپ */}
       <div className="mt-8 bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100">
-        <div className="relative h-64 sm:h-80">
+        <div className="relative h-36 sm:h-52 lg:h-60">
           <iframe
             title="نقشه فروشگاه نوتیف"
             src={mapEmbed}

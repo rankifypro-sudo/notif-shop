@@ -37,6 +37,7 @@ urlpatterns = [
     path(f"{API_PREFIX}crm/", include("apps.crm.urls")),
     path(f"{API_PREFIX}dashboard/", include("apps.dashboard.urls")),
     path(f"{API_PREFIX}seo/", include("apps.seo.urls")),
+    path(f"{API_PREFIX}notifbot/", include("apps.notifbot.urls")),
 
     # aliasهای بدون اسلش پایانی برای کالکشن‌ها (قرارداد فرانت) — منطق viewها مشترک است
     path(f"{API_PREFIX}products", product_views.ProductCollection.as_view(), name="products-collection-alias"),
