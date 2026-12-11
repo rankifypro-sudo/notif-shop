@@ -55,11 +55,11 @@ const placements: {
 ];
 
 const initialBanners: UIBanner[] = [
-  { id: 1, title: 'هیرو ۱ — موبایل', subtitle: 'نسل جدید گوشی‌ها', img: '/images/hero-mobile.jpg', link: '/products?category=mobile', alt: 'خرید گوشی موبایل در نوتیف', description: 'نسل جدید گوشی‌های موبایل با بهترین قیمت در فروشگاه نوتیف', placement: 'hero', sort_order: 0, status: 'active', clicks: 1240, impressions: 8900 },
-  { id: 2, title: 'هیرو ۲ — لوازم جانبی', subtitle: 'بهترین لوازم جانبی', img: '/images/hero-accessories.jpg', link: '/products?category=accessories', alt: 'لوازم جانبی موبایل اورجینال', description: 'لوازم جانبی اورجینال با ضمانت اصالت', placement: 'hero', sort_order: 1, status: 'active', clicks: 980, impressions: 8900 },
-  { id: 3, title: 'هیرو ۳ — هندزفری', subtitle: 'صدای بی‌نظیر', img: '/images/hero-earbuds.jpg', link: '/products?category=headphones', alt: 'خرید هندزفری بلوتوثی', description: 'هندزفری بی‌سیم با کیفیت صدای استثنایی', placement: 'hero', sort_order: 2, status: 'active', clicks: 760, impressions: 8900 },
-  { id: 4, title: 'بنر کناری چپ — بالا', subtitle: 'هندزفری ویژه', img: '/images/banner-left.jpg', link: '/products?category=headphones', alt: 'هندزفری بی‌سیم نوتیف', description: 'هندزفری بی‌سیم با آزادی کامل', placement: 'sidebar_left', sort_order: 0, status: 'active', clicks: 420, impressions: 5100 },
-  { id: 5, title: 'بنر کناری راست', subtitle: 'لوازم جانبی خاص', img: '/images/banner-right.jpg', link: '/products?category=accessories', alt: 'لوازم جانبی تخصصی موبایل', description: 'لوازم جانبی اختصاصی موبایل با بهترین کیفیت', placement: 'sidebar_right', sort_order: 0, status: 'inactive', clicks: 310, impressions: 4800 },
+  { id: 1, title: 'هیرو ۱ — موبایل', subtitle: 'نسل جدید گوشی‌ها', img: '/images/hero-mobile.jpg', link: '/category/mobile', alt: 'خرید گوشی موبایل در نوتیف', description: 'نسل جدید گوشی‌های موبایل با بهترین قیمت در فروشگاه نوتیف', placement: 'hero', sort_order: 0, status: 'active', clicks: 1240, impressions: 8900 },
+  { id: 2, title: 'هیرو ۲ — لوازم جانبی', subtitle: 'بهترین لوازم جانبی', img: '/images/hero-accessories.jpg', link: '/category/accessories', alt: 'لوازم جانبی موبایل اورجینال', description: 'لوازم جانبی اورجینال با ضمانت اصالت', placement: 'hero', sort_order: 1, status: 'active', clicks: 980, impressions: 8900 },
+  { id: 3, title: 'هیرو ۳ — هندزفری', subtitle: 'صدای بی‌نظیر', img: '/images/hero-earbuds.jpg', link: '/category/headphones', alt: 'خرید هندزفری بلوتوثی', description: 'هندزفری بی‌سیم با کیفیت صدای استثنایی', placement: 'hero', sort_order: 2, status: 'active', clicks: 760, impressions: 8900 },
+  { id: 4, title: 'بنر کناری چپ — بالا', subtitle: 'هندزفری ویژه', img: '/images/banner-left.jpg', link: '/category/headphones', alt: 'هندزفری بی‌سیم نوتیف', description: 'هندزفری بی‌سیم با آزادی کامل', placement: 'sidebar_left', sort_order: 0, status: 'active', clicks: 420, impressions: 5100 },
+  { id: 5, title: 'بنر کناری راست', subtitle: 'لوازم جانبی خاص', img: '/images/banner-right.jpg', link: '/category/accessories', alt: 'لوازم جانبی تخصصی موبایل', description: 'لوازم جانبی اختصاصی موبایل با بهترین کیفیت', placement: 'sidebar_right', sort_order: 0, status: 'inactive', clicks: 310, impressions: 4800 },
 ];
 
 function SizeBadge({ placement }: { placement: string }) {

@@ -1,4 +1,4 @@
-"""Endpointهای عمومی نوتیف بات (بدون احراز هویت؛ با محدودیت نرخ)."""
+"""Endpointهای عمومی «فروشندهٔ بی‌نظیر» (بدون احراز هویت؛ با محدودیت نرخ)."""
 import hashlib
 import logging
 import re
@@ -83,7 +83,6 @@ def public_config() -> dict:
         "tip": ns.get_bool("notifbot_tip_enabled", True),
         "phone": phone,
         "whatsapp": wa,
-        "booking": ns.booking_configured(),
         "live": ns.live_enabled(),
         "liveOnline": ns.live_is_online() if ns.live_enabled() else False,
         "liveOffline": o.get("notifbot_live_offline_msg") or "",
@@ -152,7 +151,6 @@ def health(request):
         "llm": "on" if llm.ready() else "offline",
         "kb_chunks": st["chunks"],
         "kb_posts": st["posts"],
-        "booking": ns.booking_configured(),
         "live": ns.live_enabled(),
     })
 
@@ -227,4 +225,22 @@ def telegram_webhook(request):
         except Exception as exc:
             # خطا نباید باعث تکرار بی‌پایان ارسال از طرف تلگرام شود
             logger.exception("telegram webhook error: %s", exc)
+    return Response({"ok": True})
+
+
+# -------------------- بازوی بله (گفتگوی مشتری با ربات) --------------------
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def bale_webhook(request, secret: str):
+    from . import bale_bridge
+    expected = bale_bridge.webhook_secret()
+    if not expected or secret != expected:
+        return Response({"ok": False}, status=403)
+    update = request.data if isinstance(request.data, dict) else {}
+    try:
+        bale_bridge.handle_update(update)
+    except Exception as exc:
+        # خطا نباید باعث ارسال دوبارهٔ آپدیت از طرف بله شود
+        logger.exception("bale webhook error: %s", exc)
     return Response({"ok": True})

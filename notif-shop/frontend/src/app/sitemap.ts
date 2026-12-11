@@ -37,6 +37,20 @@ async function fetchPosts(): Promise<{ slug: string; updated_at?: string }[]> {
   }
 }
 
+async function fetchCategories(): Promise<{ slug: string }[]> {
+  try {
+    const r = await fetch(`${API}/api/v1/categories`, { next: { revalidate: 3600 } });
+    if (!r.ok) return [];
+    const data = await r.json();
+    const items: unknown[] = Array.isArray(data) ? data : (data.items ?? data.results ?? []);
+    return items
+      .map((c) => ({ slug: String((c as Record<string, unknown>).slug ?? '') }))
+      .filter((c) => c.slug);
+  } catch {
+    return [];
+  }
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
   const staticRoutes: MetadataRoute.Sitemap = [
@@ -47,7 +61,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE}/contact`, lastModified: now, changeFrequency: 'monthly', priority: 0.5 },
   ];
 
-  const [products, posts] = await Promise.all([fetchProducts(), fetchPosts()]);
+  const [products, posts, categories] = await Promise.all([fetchProducts(), fetchPosts(), fetchCategories()]);
+
+  const categoryRoutes: MetadataRoute.Sitemap = categories.map((c) => ({
+    url: `${SITE}/category/${c.slug}`,
+    lastModified: now,
+    changeFrequency: 'daily',
+    priority: 0.85,
+  }));
 
   const productRoutes: MetadataRoute.Sitemap = products.map((p) => ({
     url: `${SITE}/products/${p.slug}`,
@@ -63,5 +84,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
-  return [...staticRoutes, ...productRoutes, ...postRoutes];
+  return [...staticRoutes, ...categoryRoutes, ...productRoutes, ...postRoutes];
 }

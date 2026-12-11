@@ -225,7 +225,7 @@ export default function ProductDetailPage({ initialProduct = null }: { initialPr
     <>
       <Breadcrumb items={[
         { label: 'فروشگاه', href: '/products' },
-        ...(product.category?.name ? [{ label: product.category.name, href: product.category.slug ? `/products?category=${product.category.slug}` : '/products' }] : []),
+        ...(product.category?.name ? [{ label: product.category.name, href: product.category.slug ? `/category/${product.category.slug}` : '/products' }] : []),
         { label: product.name },
       ]} />
 

@@ -45,3 +45,14 @@ def upload_setting_image(request):
     if file is None:
         return Response({"detail": "فایلی ارسال نشد"}, status=400)
     return Response(save_upload(file, "settings"))
+
+
+@api_view(["POST"])
+@permission_classes([IsAdminRole])
+@parser_classes([MultiPartParser])
+def upload_logo(request):
+    """آپلود اختصاصی لوگوی سایت — همان اعتبارسنجی آپلود (JPG/PNG/WebP) با مسیر مجزای uploads/logo."""
+    file = request.FILES.get("file")
+    if file is None:
+        return Response({"detail": "فایلی ارسال نشد"}, status=400)
+    return Response(save_upload(file, "logo"))

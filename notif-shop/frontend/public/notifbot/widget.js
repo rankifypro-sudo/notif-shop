@@ -20,7 +20,6 @@
     tip: cfg.tip !== false,
     phone: cfg.phone || '',
     wa: cfg.whatsapp || '',
-    booking: !!cfg.booking,
     userName: cfg.userName || '',
     live: !!cfg.live,
     liveOnline: !!cfg.liveOnline,
@@ -114,6 +113,7 @@
     '.tk:before{content:"";position:absolute;inset:0 auto 0 0;width:5px;background:linear-gradient(180deg,var(--a),var(--ad))}' +
     '.tk h4{margin:0 0 6px;font-size:13.5px;color:var(--ad)}.tk div{font-size:13px;display:flex;justify-content:space-between;gap:10px;padding:2px 0}.tk div span:first-child{color:var(--muted)}' +
     '.tk .cd{margin-top:6px;text-align:center;background:var(--al);border-radius:10px;font-weight:800;letter-spacing:1px;color:var(--ad);direction:ltr;padding:3px}' +
+    '.tk-p{display:flex;flex-direction:column;gap:6px}.tk-name{font-size:13.5px;font-weight:800;color:#1f2937;line-height:1.7}.tk-btn{display:block;text-align:center;background:linear-gradient(135deg,var(--a),var(--ad));color:#fff !important;text-decoration:none !important;border-radius:12px;padding:8px 12px;font-size:12.5px !important;font-weight:800;margin-top:2px}.tk-btn:hover{filter:brightness(1.05)}' +
     '.chips{display:flex;flex-wrap:wrap;gap:7px;padding:2px 14px 12px;animation:in .3s ease both}' +
     '.chip{border:1.5px solid var(--as);background:#fff;color:var(--ad);padding:6px 13px;border-radius:999px;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none;transition:all .15s;display:inline-block;line-height:1.7}.chip:hover{background:var(--a);border-color:var(--a);color:#fff;transform:translateY(-1px)}' +
     '.fb{display:flex;gap:6px;padding:0 4px}.fb button{border:0;background:transparent;cursor:pointer;font-size:14px;opacity:.55;padding:2px 4px;border-radius:8px}.fb button:hover{opacity:1;background:var(--al)}' +
@@ -177,8 +177,8 @@
     if (href) { el.href = href; if (/^https?:/.test(href)) { el.target = '_blank'; el.rel = 'noopener'; } } else { el.type = 'button'; el.addEventListener('click', fn); }
     acts.appendChild(el);
   }
-  if (C.booking) { act('🗓 رزرو نوبت', function () { sendText('رزرو نوبت'); }); }
-  act('🛍️ خدمات', function () { sendText('خدمات فروشگاه'); });
+  act('🛍 چی بخرم؟', function () { sendText('چی بخرم؟'); });
+  act('🛒 محصولات', null, '/products');
   if (C.phone) { act('📞 تماس', null, 'tel:' + C.phone); }
   if (C.wa) { act('💬 واتساپ', null, 'https://wa.me/' + C.wa); }
   act('📍 آدرس', function () { sendText('آدرس و تماس'); });
@@ -220,12 +220,13 @@
     var mini = el('div', 'mini'); mini.innerHTML = mascot(); row.appendChild(mini);
     var col = el('div', 'col');
     var b = el('div', 'b'); linkify(m.t || '', b); col.appendChild(b);
-    if (m.c && m.c.type === 'booking') {
-      var tk = el('div', 'tk'); tk.appendChild(el('h4', null, '🎟 نوبت شما ثبت شد'));
-      [['تاریخ', m.c.date], ['ساعت', m.c.time], ['خدمت', m.c.service || 'معاینه و مشاوره'], ['بیمار', m.c.name]].forEach(function (p) {
-        var d = el('div'); d.appendChild(el('span', null, p[0])); d.appendChild(el('span', null, p[1] || '—')); tk.appendChild(d);
-      });
-      tk.appendChild(el('div', 'cd', m.c.code)); col.appendChild(tk);
+    if (m.c && m.c.type === 'product') {
+      var tk = el('div', 'tk tk-p'); tk.appendChild(el('h4', null, '🛍 پیشنهاد اختصاصی برای تو'));
+      tk.appendChild(el('div', 'tk-name', m.c.name || 'محصول پیشنهادی'));
+      var pa = el('a', 'tk-btn', 'مشاهده و خرید ←');
+      pa.href = m.c.url || '/products';
+      if (!/^https?:/.test(pa.href)) { /* مسیر نسبی سایت خودمون */ } else { pa.target = '_blank'; pa.rel = 'noopener'; }
+      tk.appendChild(pa); col.appendChild(tk);
     }
     if (m.s && m.s.length) {
       var s = el('div', 'src'); s.appendChild(el('span', null, 'برای مطالعهٔ بیشتر:'));
@@ -249,7 +250,7 @@
     list.slice(0, 12).forEach(function (q) {
       if (typeof q === 'string') {
         var b = el('button', 'chip', q); b.type = 'button'; b.addEventListener('click', function () { sendText(q); }); box.appendChild(b);
-      } else if (q && q.url && /^(https?:|tel:)/.test(q.url)) {
+      } else if (q && q.url && /^(https?:|tel:|\/)/.test(q.url)) {
         var a = el('a', 'chip', q.label || 'باز کردن'); a.href = q.url; if (/^https?:/.test(q.url)) { a.target = '_blank'; a.rel = 'noopener'; } box.appendChild(a);
       }
     });
@@ -274,9 +275,7 @@
   }
 
   function defaultChips() {
-    var c = [];
-    if (C.booking) { c.push('🗓 رزرو نوبت'); }
-    c.push('🛍️ خدمات فروشگاه', '📍 آدرس و تماس', '❓ سوال دارم');
+    var c = ['🛍 چی بخرم؟', '📍 آدرس و تماس', '📞 درخواست تماس'];
     if (C.live) { c.push('👤 گفتگو با ادمین'); }
     return c;
   }
@@ -373,7 +372,7 @@
       if (panel.classList.contains('open') || sess.get('tipdone')) { return; }
       $('[data-tipt]').innerHTML = '';
       var b = el('b', null, 'سوالی داری؟'); $('[data-tipt]').appendChild(b);
-      $('[data-tipt]').appendChild(document.createTextNode(C.booking ? ' من ' + C.botName + 'م؛ وقت خالی هم نشونت می‌دم 💜' : ' من ' + C.botName + 'م 💜'));
+      $('[data-tipt]').appendChild(document.createTextNode(' من ' + C.botName + 'م؛ برای خرید هر چیزی اینجام 💜'));
       tipEl.hidden = false;
       setTimeout(hideTip, 14000);
     }, 6000);

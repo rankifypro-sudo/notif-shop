@@ -148,7 +148,7 @@ export default function Header() {
                     return (
                       <Link
                         key={cat.id}
-                        href={`/products?category=${encodeURIComponent(cat.slug)}`}
+                        href={`/category/${encodeURIComponent(cat.slug)}`}
                         className="group/item flex items-center gap-3 rounded-2xl border border-gray-100 bg-gray-50/60 hover:bg-teal-50 hover:border-teal-200 p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-teal-600/10"
                       >
                         <span className="w-12 h-12 shrink-0 rounded-2xl bg-gradient-to-br from-teal-500 to-teal-700 text-white flex items-center justify-center shadow-md shadow-teal-600/25 group-hover/item:scale-110 group-hover/item:from-yellow-400 group-hover/item:to-amber-500 group-hover/item:text-teal-900 transition-all duration-300">
@@ -357,7 +357,7 @@ export default function Header() {
                 {categories.map((cat) => {
                   const Icon = catIcon(cat.slug);
                   return (
-                    <Link key={cat.id} href={`/products?category=${encodeURIComponent(cat.slug)}`} onClick={() => setMenuOpen(false)}
+                    <Link key={cat.id} href={`/category/${encodeURIComponent(cat.slug)}`} onClick={() => setMenuOpen(false)}
                       className="flex flex-col items-center gap-1.5 rounded-2xl border border-gray-100 bg-gray-50 hover:bg-teal-50 hover:border-teal-200 p-3 transition-colors">
                       <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500 to-teal-700 text-white flex items-center justify-center"><Icon size={17} /></span>
                       <span className="text-[10px] font-bold text-gray-700 text-center leading-4">{cat.name}</span>

@@ -12,6 +12,7 @@ from django.utils import timezone
 from apps.common import cache
 from apps.orders.models import Order, OrderItem, OrderStatus
 from apps.crm.models import Customer
+from apps.notifbot.models import Lead
 from apps.products.models import Category, Product
 
 STATS_CACHE_KEY = "dashboard:stats"
@@ -140,3 +141,102 @@ def top_products(limit: int = 5) -> list[dict]:
             "image": row["product__image"],
         })
     return out
+
+
+# ───────────────────────── اعلان‌های پنل مدیریت ─────────────────────────
+NOTIF_SEEN_KEY = "notif_last_seen_at"
+
+
+def _notif_last_seen():
+    """آخرین باری که ادمین اعلان‌ها را دیده (ISO). اگر هیچ‌وقت → None."""
+    from apps.common.models import SiteSetting
+    try:
+        row = SiteSetting.objects.filter(key=NOTIF_SEEN_KEY).only("value").first()
+    except Exception:
+        return None
+    if row is None:
+        return None
+    raw = (row.value or {}).get("ts") if isinstance(row.value, dict) else row.value
+    if isinstance(raw, str) and raw.strip():
+        try:
+            from django.utils.dateparse import parse_datetime
+            dt = parse_datetime(raw)
+            if dt is not None:
+                if timezone.is_naive(dt):
+                    dt = timezone.make_aware(dt, timezone.get_current_timezone())
+                return dt
+        except Exception:
+            return None
+    return None
+
+
+def get_notifications(limit: int = 30) -> dict:
+    """
+    فید واقعی اعلان‌ها — بدون جدول اضافه؛ از دادهٔ زندهٔ دیتابیس ساخته می‌شود:
+    سفارش‌های در انتظار + موجودی کم/صفر + سرنخ‌های جدید «فروشندهٔ بی‌نظیر».
+    """
+    items = []
+
+    for o in Order.objects.filter(status=OrderStatus.pending.value).order_by("-created_at")[:10]:
+        items.append({
+            "id": f"order-{o.pk}",
+            "type": "order",
+            "title": f"سفارش جدید {o.order_number}",
+            "body": f"{o.customer_name} — {int(o.total_amount):,} تومان",
+            "at": o.created_at.isoformat(),
+            "href": "/admin/orders",
+        })
+
+    for p in (Product.objects.filter(is_active=True, stock__lte=F("low_stock_threshold"))
+              .order_by("stock")[:10]):
+        items.append({
+            "id": f"stock-{p.pk}",
+            "type": "stock",
+            "title": ("ناموجود: " if p.stock <= 0 else "موجودی کم: ") + (p.name or "محصول")[:60],
+            "body": f"مانده: {p.stock} عدد",
+            "at": p.updated_at.isoformat(),
+            "href": "/admin/products",
+        })
+
+    for l in Lead.objects.filter(status="new").order_by("-created_at")[:10]:
+        body = (l.note or l.phone or "").strip().replace("\n", " — ")
+        items.append({
+            "id": f"lead-{l.pk}",
+            "type": "lead",
+            "title": f"درخواست تماس: {l.name or l.phone or 'مشتری'}"[:80],
+            "body": body[:140],
+            "at": l.created_at.isoformat(),
+            "href": "/admin/notifbot",
+        })
+
+    items.sort(key=lambda x: x["at"], reverse=True)
+    items = items[:limit]
+
+    last_seen = _notif_last_seen()
+    if last_seen is None:
+        unread = len(items)
+    else:
+        unread = 0
+        for it in items:
+            from django.utils.dateparse import parse_datetime
+            dt = parse_datetime(it["at"])
+            if dt is not None and timezone.is_naive(dt):
+                dt = timezone.make_aware(dt, timezone.get_current_timezone())
+            if dt is not None and dt > last_seen:
+                unread += 1
+
+    return {
+        "items": items,
+        "unread_count": unread,
+        "last_seen": last_seen.isoformat() if last_seen else None,
+    }
+
+
+def mark_notifications_seen() -> dict:
+    from apps.common.models import SiteSetting
+    now = timezone.now().isoformat()
+    SiteSetting.objects.update_or_create(
+        key=NOTIF_SEEN_KEY,
+        defaults={"value": {"ts": now}},
+    )
+    return {"ok": True, "last_seen": now}

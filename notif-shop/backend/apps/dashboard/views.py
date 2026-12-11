@@ -26,6 +26,18 @@ def category_sales(request):
 
 @api_view(["GET"])
 @permission_classes([IsAdminRole])
+def notifications(request):
+    return Response(services.get_notifications())
+
+
+@api_view(["POST"])
+@permission_classes([IsAdminRole])
+def notifications_seen(request):
+    return Response(services.mark_notifications_seen())
+
+
+@api_view(["GET"])
+@permission_classes([IsAdminRole])
 def top_products(request):
     try:
         limit = int(request.query_params.get("limit", 5))

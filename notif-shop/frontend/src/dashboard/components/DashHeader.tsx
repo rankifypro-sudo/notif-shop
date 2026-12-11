@@ -1,28 +1,53 @@
 "use client";
 
-import { Bell, Search, Moon, Sun, LogOut, Settings, User, ChevronDown, Package, FileText, AlertCircle } from 'lucide-react';
-import { useState, useEffect, useRef } from 'react';
+import { Bell, Search, Moon, Sun, LogOut, Settings, User, ChevronDown, Package, FileText, AlertCircle, PhoneCall, Loader2 } from 'lucide-react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
+import { api, ApiNotificationItem } from '@/lib/api';
 
-const notifications = [
-  { id: 1, text: 'سفارش جدید #NO-1025 ثبت شد', time: '۲ دقیقه پیش', type: 'order', read: false },
-  { id: 2, text: 'موجودی پاوربانک ۲۰۰۰۰ به صفر رسید', time: '۱ ساعت پیش', type: 'stock', read: false },
-  { id: 3, text: 'نظر جدید روی iPhone 15 Pro', time: '۳ ساعت پیش', type: 'review', read: true },
-  { id: 4, text: 'سفارش #NO-1023 تکمیل شد', time: 'دیروز', type: 'order', read: true },
-];
+const notiIcons: Record<string, any> = { order: Package, stock: AlertCircle, lead: PhoneCall };
 
-const notiIcons: Record<string, any> = { order: Package, stock: AlertCircle, review: FileText };
+const faFromIso = (iso: string) => {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  const diffSec = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+  if (diffSec < 60) return 'همین الان';
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} دقیقه پیش`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} ساعت پیش`;
+  if (diffSec < 172800) return 'دیروز';
+  return d.toLocaleDateString('fa-IR');
+};
 
 export default function DashHeader({ title }: { title: string }) {
+  const router = useRouter();
   const [dark, setDark] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [notiOpen, setNotiOpen] = useState(false);
+  const [items, setItems] = useState<ApiNotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [loadingNoti, setLoadingNoti] = useState(false);
+  const [notiError, setNotiError] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
   const notiRef = useRef<HTMLDivElement>(null);
-  const unreadCount = notifications.filter(n => !n.read).length;
+
+  const refresh = useCallback(() => {
+    setLoadingNoti(true);
+    api.getNotifications()
+      .then((res) => {
+        setItems(res.items || []);
+        setUnreadCount(res.unread_count || 0);
+        setNotiError(false);
+      })
+      .catch(() => setNotiError(true))
+      .finally(() => setLoadingNoti(false));
+  }, []);
 
   useEffect(() => {
     setDark(localStorage.getItem('admin_dark') === '1');
-  }, []);
+    refresh();
+    const t = setInterval(refresh, 45000); // هر ۴۵ ثانیه
+    return () => clearInterval(t);
+  }, [refresh]);
 
   useEffect(() => {
     if (dark) { document.documentElement.classList.add('dark'); localStorage.setItem('admin_dark', '1'); }
@@ -58,37 +83,52 @@ export default function DashHeader({ title }: { title: string }) {
 
         {/* ─── Notifications ─── */}
         <div ref={notiRef} className="relative">
-          <button onClick={() => { setNotiOpen(!notiOpen); setProfileOpen(false); }} className="relative w-9 h-9 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-xl flex items-center justify-center transition-colors">
+          <button onClick={() => {
+              const next = !notiOpen;
+              setNotiOpen(next);
+              setProfileOpen(false);
+              if (next && unreadCount > 0) {
+                api.markNotificationsSeen().then(() => setUnreadCount(0)).catch(() => {});
+              }
+            }} aria-label="اعلان‌ها" className="relative w-9 h-9 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-xl flex items-center justify-center transition-colors">
             <Bell size={17} className="text-gray-500 dark:text-gray-400" />
             {unreadCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-red-500 text-white text-[9px] font-black rounded-full flex items-center justify-center border-2 border-white dark:border-gray-900">{unreadCount}</span>
+              <span className="absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1 bg-red-500 text-white text-[9px] font-black rounded-full flex items-center justify-center border-2 border-white dark:border-gray-900">{unreadCount > 99 ? '99+' : unreadCount}</span>
             )}
           </button>
           {notiOpen && (
-            <div className="absolute left-0 top-full mt-2 w-80 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 overflow-hidden z-50 animate-fade-in-up">
+            <div className="absolute left-0 top-full mt-2 w-80 max-w-[90vw] bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 overflow-hidden z-50 animate-fade-in-up">
               <div className="p-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
                 <h4 className="font-black text-gray-800 dark:text-white text-sm">اعلان‌ها</h4>
-                {unreadCount > 0 && <span className="text-[10px] font-bold text-teal-600 bg-teal-50 dark:bg-teal-900/40 px-2 py-0.5 rounded-full">{unreadCount} جدید</span>}
+                <div className="flex items-center gap-2">
+                  {loadingNoti && <Loader2 size={13} className="animate-spin text-gray-400" />}
+                  {unreadCount > 0 && <span className="text-[10px] font-bold text-teal-600 bg-teal-50 dark:bg-teal-900/40 px-2 py-0.5 rounded-full">{unreadCount} جدید</span>}
+                </div>
               </div>
-              <div className="max-h-72 overflow-y-auto">
-                {notifications.map(n => {
+              <div className="max-h-80 overflow-y-auto">
+                {notiError ? (
+                  <p className="text-xs text-red-500 px-4 py-6 text-center">دریافت اعلان‌ها ممکن نشد.<br /><button onClick={refresh} className="mt-2 text-teal-600 font-bold">تلاش دوباره</button></p>
+                ) : items.length === 0 ? (
+                  <p className="text-xs text-gray-400 px-4 py-8 text-center leading-6">اعلان جدیدی نداری 🎉<br />سفارش‌ها، موجودی کم‌وسرنخ‌های «فروشندهٔ بی‌نظیر» اینجا می‌آیند.</p>
+                ) : items.map(n => {
                   const Icon = notiIcons[n.type] || Bell;
                   return (
-                    <div key={n.id} className={`flex items-start gap-3 p-3.5 border-b border-gray-50 dark:border-gray-700/50 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors cursor-pointer ${!n.read ? 'bg-teal-50/40 dark:bg-teal-900/20' : ''}`}>
-                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${!n.read ? 'bg-teal-100 dark:bg-teal-900/50 text-teal-600' : 'bg-gray-100 dark:bg-gray-700 text-gray-400'}`}>
+                    <button key={n.id} onClick={() => { setNotiOpen(false); if (n.href) router.push(n.href); }}
+                      className="w-full text-right flex items-start gap-3 p-3.5 border-b border-gray-50 dark:border-gray-700/50 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
+                      <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-teal-100 dark:bg-teal-900/50 text-teal-600">
                         <Icon size={14} />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className={`text-xs leading-5 ${!n.read ? 'font-bold text-gray-800 dark:text-white' : 'text-gray-600 dark:text-gray-400'}`}>{n.text}</p>
-                        <p className="text-[10px] text-gray-400 mt-1">{n.time}</p>
+                        <p className="text-xs leading-5 font-bold text-gray-800 dark:text-white">{n.title}</p>
+                        {n.body && <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5 leading-5 line-clamp-2">{n.body}</p>}
+                        <p className="text-[10px] text-gray-400 mt-1">{faFromIso(n.at)}</p>
                       </div>
-                      {!n.read && <span className="w-2 h-2 bg-teal-500 rounded-full shrink-0 mt-1.5" />}
-                    </div>
+                    </button>
                   );
                 })}
               </div>
               <div className="p-3 border-t border-gray-100 dark:border-gray-700">
-                <button className="w-full text-center text-xs font-bold text-teal-600 hover:text-teal-700 py-1.5">مشاهده همه اعلان‌ها</button>
+                <button onClick={() => { setNotiOpen(false); api.markNotificationsSeen().then(() => setUnreadCount(0)).catch(() => {}); router.push('/admin/orders'); }} className="w-full text-center text-xs font-bold text-teal-600 hover:text-teal-700 py-1.5">مشاهده همه اعلان‌ها ← سفارش‌ها</button>
               </div>
             </div>
           )}
