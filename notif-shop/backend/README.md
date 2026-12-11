@@ -84,16 +84,20 @@ python manage.py runserver 0.0.0.0:8000
 اعلان‌های سفارش (ثبت/لغو) و سایر پیام‌های مشتری از مسیر `POST /v1/send/bulk` با `SMSIR_LINE_NUMBER` ارسال می‌شوند.
 مستندات: <https://sms.ir/rest-api/>
 
-### اعلان سفارش به بله + پیامک مشتری
-با هر ثبت سفارش (`POST /orders`، عمومی) و هر لغو سفارش (چه از پنل ادمین `PATCH /orders/{id}/status` → `cancelled` و چه توسط خود مشتری `POST /orders/mine/{id}/cancel`) دو کار انجام می‌شود:
-1. پیامک تأیید برای مشتری ارسال می‌شود (از طریق `SMS_DRIVER` فعال).
-2. جزئیات کامل سفارش (شماره، وضعیت، نام/تلفن/آدرس گیرنده، اقلام با قیمت، کد تخفیف، مبلغ کل، زمان) به چت بلهٔ ربات سفارش‌ها ارسال می‌شود.
+### بازوی بله «فروشندهٔ بی‌نظیر» + اعلان سفارش به بله + پیامک مشتری
+**راه اصلی تنظیم بله، پنل مدیریت است** («فروشندهٔ بی‌نظیر ← بازوی بله»): توکن بازوی بله را وارد کنید، «تست اتصال» و «ثبت وبهوک بله» را بزنید — وبهوک با secret تصادفی مسیر ثبت می‌شود (`https://<host>/api/v1/notifbot/bale/<secret>`). با فعال‌سازی:
+1. مشتریان در اپ بله با «فروشندهٔ بی‌نظیر» گفتگو می‌کنند (همان موتور، دانش و پیشنهادهای سایت).
+2. گفتگوی زندهٔ سایت برای ادمین‌های تلگرام و بله ارسال می‌شود (Reply ادمین → همان چت سایت).
+3. سفارش‌های جدید/لغوشده به چت/کانال بله ارسال می‌شود (`notifbot_bale_notify_chat`).
+
+جدول متغیرها (فقط برای توسعه محلی؛ در تولید از پنل استفاده کنید):
 
 | متغیر | پیش‌فرض | توضیح |
 |-------|---------|-------|
-| `BALE_BOT_TOKEN` | — | توکن ربات بله (از @botfather بله) — بدون آن، پیام‌ها در کنسول/لاگ چاپ می‌شوند |
+| `SITE_URL` | `https://notif-shop.ir` | مبنای لینک‌های مطلق در دکمه‌ها/منابع پیام‌های بله |
+| `BALE_BOT_TOKEN` | — | توکن بازوی بله (fallback برای تنظیمات پنل) |
 | `BALE_API_BASE` | `https://tapi.bale.ai` | مبنای API بله |
-| `BALE_ORDER_CHAT_ID` | — | شناسهٔ چت هدف ربات سفارش‌ها (برای سفارش‌های جدید/لغوشده) |
+| `BALE_ORDER_CHAT_ID` | — | صرفاً fallback: شناسهٔ چت هدف اعلان سفارش اگر در پنل تنظیم نشده باشد |
 
 نکته: `chat_id` چت‌های گروهی در بله منفی است؛ بعد از افزودن ربات به گروه، با ارسال یک پیام و صدا زدن `getUpdates` شناسه را پیدا کنید.
 
@@ -115,7 +119,7 @@ python manage.py runserver 0.0.0.0:8000
 | `POST /notifbot/feedback` | ثبت بازخورد 👍/👎 |
 | `GET /notifbot/health` | سلامت موتور (ادمین) |
 | `POST /notifbot/live/start` `POST /notifbot/live/send` `GET /notifbot/live/poll` | گفتگوی زنده با ادمین (پل تلگرام) |
-| `POST /notifbot/telegram/webhook` | وب‌هوک ربات تلگرام (بررسی `X-Telegram-Bot-Api-Secret-Token`) |
+| `POST /notifbot/tg` | وب‌هوک ربات تلگرام (بررسی `X-Telegram-Bot-Api-Secret-Token`) |
 | `POST /notifbot/bale/<secret>` | وب‌هوک بازوی بله «فروشندهٔ بی‌نظیر» (secret تصادفی در مسیر — بله از هدر پشتیبانی نمی‌کند) |
 | `GET/PUT /notifbot/admin/*` | آمار، همگام‌سازی دانش، سرنخ‌ها، لاگ گفتگوها، تست LLM، ثبت وب‌هوک تلگرام، تست و ثبت وب‌هوک بله (ادمین) |
 
@@ -169,7 +173,7 @@ pytest                 # ۵۴ تست؛ دیتابیس تست ایزولهٔ pyte
 | promos | `GET /promos` (ادمین)، `GET /promos/active` (عمومی)، مدیریت + `PATCH {id}/toggle`، `GET/POST /promos/codes`، `PUT/DELETE /promos/codes/{id}`، `PATCH /promos/codes/{id}/toggle` (ادمین کد تخفیف)، `POST /promos/codes/validate` (عمومی) |
 | blog | `GET/POST /blog/posts`، `GET /blog/posts/slug/{slug}` (+ شمارندهٔ بازدید)، `GET/POST /blog/categories`، `/blog/tags` |
 | crm | `GET/POST /crm/customers`، `notes`، `stats` — فقط ادمین (چت حذف شد؛ ببینید «نوتیف بات») |
-| notifbot | `GET /notifbot/config`، `POST /notifbot/chat`، `POST /notifbot/feedback`، `live/*`، `telegram/webhook` (عمومی) + `/notifbot/admin/*` (ادمین) |
+| notifbot | `GET /notifbot/config`، `POST /notifbot/chat`، `POST /notifbot/feedback`، `live/*`، `tg` (عمومی) + `/notifbot/admin/*` (ادمین) |
 | dashboard | `GET /dashboard/stats`، `sales-chart` (۱۲ ماه شمسی محاسبه‌شده از orders؛ لغوشده‌ها حذف)، `category-sales` (سهم فروش دسته‌ها از order_items)، `top-products` (۵ تای پرفروش از order_items) |
 | seo | `POST /seo/analyze` (عمومی) |
 
