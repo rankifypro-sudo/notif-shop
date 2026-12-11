@@ -250,7 +250,7 @@
     list.slice(0, 12).forEach(function (q) {
       if (typeof q === 'string') {
         var b = el('button', 'chip', q); b.type = 'button'; b.addEventListener('click', function () { sendText(q); }); box.appendChild(b);
-      } else if (q && q.url && /^(https?:|tel:)/.test(q.url)) {
+      } else if (q && q.url && /^(https?:|tel:|\/)/.test(q.url)) {
         var a = el('a', 'chip', q.label || 'باز کردن'); a.href = q.url; if (/^https?:/.test(q.url)) { a.target = '_blank'; a.rel = 'noopener'; } box.appendChild(a);
       }
     });
