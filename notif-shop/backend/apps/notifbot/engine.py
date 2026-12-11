@@ -308,10 +308,26 @@ def recommend(message: str, text: str, session: dict) -> dict:
                     pass
 
     if not products:
+        if budget is None:
+            # سوال کلی «چی بخرم؟» بدون بودجه/کلاملات کلیدی — به‌جای "چیزی ندارم"، نمای کلی بفرست + لینک دسته‌ها
+            out = products_overview()
+            out["reply"] = ("برای پیشنهاد دقیق‌تر، بگو چقدر بودجه داری یا چه چیزی لازم داری 🙏\n\n" + out["reply"])
+            out["intent"] = "recommend"
+            return out
         # چیزی پیدا نشد — همان RAG عمومی، ولی با زاویهٔ فروش
         out = answer(message, text, session)
         out["reply"] = ("برای پیشنهاد دقیق‌تر، بگو چقدر بودجه داری یا چه چیزی لازم داری 🙏\n\n" + out["reply"])
         return out
+
+    # محصولات تکراری (چند تکه از یک محصول) — نسخهٔ دارای قیمت را نگه دار
+    _by_url = {}
+    for r in products:
+        key = r.get("url") or r.get("post_id") or r.get("title") or id(r)
+        cur = _by_url.get(key)
+        if cur is None or (r.get("price") and not cur.get("price")):
+            _by_url[key] = r
+    products = list(_by_url.values())
+    products.sort(key=lambda r: 0 if r.get("price") else 1)
 
     top = products[0]
     lines = []
@@ -416,7 +432,7 @@ def route(message: str, text: str, session: dict) -> dict:
     if trust_objection(text):
         return trust_objection_reply(message, text, session)
 
-    if wants_advice(text) or wants_compare(text) or detect_budget(text):
+    if wants_advice(text) or wants_compare(text) or detect_budget(text) or _has(text, "پاوربانک|پاوربانکِ|گوشی|موبایل|هندزفری|هدفون|قاب\s*سیلیکونی|قاب|گلس|شارژر|کابل|اسپیکر|ساعت هوشمند|لپ\s*تاپ|لپ‌تاپ|آداپتور|تبلت|اب فسیل"):
         return recommend(message, text, session)
 
     if re.fullmatch(r"(?:" + _alts("سلام|درود|وقت بخیر|صبح بخیر|عصر بخیر|شب بخیر|hi|hello|هلو|های") + r")[\s!.،]*", text):
