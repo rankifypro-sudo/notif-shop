@@ -29,6 +29,19 @@ _SESSION_TTL = 2 * 3600
 _MAX_BUTTONS = 8
 
 
+def _site_origin() -> str:
+    import os
+    return (os.environ.get("SITE_URL") or os.environ.get("FRONTEND_URL") or "https://notif-shop.ir").rstrip("/")
+
+
+def abs_url(url: str) -> str:
+    """لینک‌های نسبی سایت را مطلق می‌کند (دکمه‌های بله فقط URL مطلق قبول می‌کنند)."""
+    url = (url or "").strip()
+    if url.startswith("/"):
+        return _site_origin() + url
+    return url
+
+
 def webhook_secret() -> str:
     return ns.get_str("notifbot_bale_webhook_secret")
 
@@ -63,7 +76,7 @@ def _button_for(chip):
         label = str(chip.get("label") or "").strip()[:60] or "باز کردن"
         url = str(chip.get("url") or "").strip()
         if url:
-            return {"text": label, "url": url}
+            return {"text": label, "url": abs_url(url)}
         return {"text": label, "callback_data": label[:64]}
     label = str(chip).strip()[:60]
     if not label:
@@ -93,7 +106,7 @@ def send_payload(chat_id: str, out: dict, reply_to: int = 0) -> None:
             title = str(s.get("title") or "").strip()
             url = str(s.get("url") or "").strip()
             if url:
-                lines.append(f"• {title}: {url}")
+                lines.append(f"• {title}: {abs_url(url)}")
         src = "\n".join(lines)
         text = trunc(text + "\n\n" + src, 3900)
     keyboard = build_inline_keyboard(out.get("quick_replies"))
