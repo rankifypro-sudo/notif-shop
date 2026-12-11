@@ -1,14 +1,34 @@
 import type { Metadata } from 'next';
+import type { ApiProduct } from '@/lib/api';
 import ProductDetailClient from './ProductDetailClient';
 
 const API = process.env.API_INTERNAL_URL ?? 'http://localhost:8000';
 const SITE = 'https://notif-shop.ir';
 
-async function fetchProduct(slug: string): Promise<Record<string, unknown> | null> {
+// کش ۶۰۰ ثانیه + ISR on-demand؛ params ناشناخته در build به‌صورت داینامیک ساخته می‌شوند
+export const revalidate = 600;
+export const dynamicParams = true;
+
+export async function generateStaticParams() {
+  try {
+    const r = await fetch(`${API}/api/v1/products?limit=1000`, { next: { revalidate: 3600 } });
+    if (!r.ok) return [];
+    const data = await r.json();
+    const items: unknown[] = Array.isArray(data) ? data : (data.items ?? data.results ?? []);
+    return items
+      .map((p) => String((p as Record<string, unknown>).slug ?? ''))
+      .filter(Boolean)
+      .map((slug) => ({ slug }));
+  } catch {
+    return [];
+  }
+}
+
+async function fetchProduct(slug: string): Promise<ApiProduct | null> {
   try {
     const r = await fetch(`${API}/api/v1/products/${encodeURIComponent(slug)}`, { next: { revalidate: 600 } });
     if (!r.ok) return null;
-    return (await r.json()) as Record<string, unknown>;
+    return (await r.json()) as ApiProduct;
   } catch {
     return null;
   }
@@ -22,11 +42,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   }
   const name = String(p.name ?? 'محصول');
   const description = String(p.description || 'با ضمانت اصالت از فروشگاه نوتیف').slice(0, 160);
-  const images = Array.isArray(p.gallery) && p.gallery.length
-    ? String(p.gallery[0])
-    : p.image
-      ? String(p.image)
-      : 'https://notif-shop.ir/images/og-cover.jpg';
+  const images = p.image ? String(p.image) : 'https://notif-shop.ir/images/og-cover.jpg';
   return {
     title: name,
     description,
@@ -72,7 +88,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
       {jsonLd && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       )}
-      <ProductDetailClient />
+      <ProductDetailClient initialProduct={p} />
     </>
   );
 }

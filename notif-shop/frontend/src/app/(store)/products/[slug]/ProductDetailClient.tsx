@@ -14,13 +14,14 @@ import ProductCarousel from '@/components/ProductCarousel';
 import { addToCart } from '@/lib/cart';
 import { getFavoriteIds, toggleFavorite, subscribeFavorites, favoriteIdsCached } from '@/lib/favorites';
 
-export default function ProductDetailPage() {
+export default function ProductDetailPage({ initialProduct = null }: { initialProduct?: ApiProduct | null }) {
   const params = useParams();
   const router = useRouter();
   const slug = String(params?.slug ?? '');
 
-  const [product, setProduct] = useState<ApiProduct | null>(null);
-  const [loading, setLoading] = useState(true);
+  // اگر محصول از سرور (SSR/ISR) آمده باشد، بدون هیچ درخواست اضافی و بدون اسپینر رندر می‌شود
+  const [product, setProduct] = useState<ApiProduct | null>(initialProduct);
+  const [loading, setLoading] = useState(!initialProduct);
   const [notFound, setNotFound] = useState(false);
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
@@ -74,6 +75,11 @@ export default function ProductDetailPage() {
   };
 
   useEffect(() => {
+    // دادهٔ سرور معتبر است؛ fetch اضافه لازم نیست (ISR با revalidate تازه‌سازی می‌کند)
+    if (initialProduct) {
+      setIsFav(favoriteIdsCached()?.has(initialProduct.id) ?? false);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     api.getProduct(slug)
@@ -99,6 +105,7 @@ export default function ProductDetailPage() {
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
 
   useEffect(() => {
