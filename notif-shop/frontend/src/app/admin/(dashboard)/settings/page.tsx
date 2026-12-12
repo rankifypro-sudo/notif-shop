@@ -70,6 +70,7 @@ export default function SettingsPage() {
   const [seoKeywords, setSeoKeywords] = useState('نوتیف, فروشگاه موبایل, لوازم جانبی, رشت');
   const [googleAnalytics, setGoogleAnalytics] = useState('');
   const [googleTagManager, setGoogleTagManager] = useState('');
+  const [siteNoIndex, setSiteNoIndex] = useState(false);
 
   // Social
   const [instagram, setInstagram] = useState('');
@@ -213,6 +214,7 @@ export default function SettingsPage() {
         if (s.seo_keywords != null) setSeoKeywords(String(s.seo_keywords));
         if (s.google_analytics_id != null) setGoogleAnalytics(String(s.google_analytics_id));
         if (s.google_tag_manager_id != null) setGoogleTagManager(String(s.google_tag_manager_id));
+        if (typeof s.site_noindex === 'boolean') setSiteNoIndex(s.site_noindex);
         if (s.social_instagram != null) setInstagram(String(s.social_instagram));
         if (s.social_telegram != null) setTelegram(String(s.social_telegram));
         if (s.social_whatsapp != null) setWhatsapp(String(s.social_whatsapp));
@@ -354,6 +356,7 @@ export default function SettingsPage() {
         seo_keywords: seoKeywords.trim(),
         google_analytics_id: googleAnalytics.trim(),
         google_tag_manager_id: googleTagManager.trim(),
+        site_noindex: siteNoIndex,
         social_instagram: instagram.trim(),
         social_telegram: telegram.trim(),
         social_whatsapp: whatsapp.trim(),
@@ -477,6 +480,11 @@ export default function SettingsPage() {
           <div><label className="block text-sm font-bold text-gray-700 mb-1.5">عنوان سایت (Title Tag)</label><I value={seoTitle} onChange={setSeoTitle} /></div>
           <div><label className="block text-sm font-bold text-gray-700 mb-1.5">توضیحات متا</label><textarea value={seoDesc} onChange={e => setSeoDesc(e.target.value)} rows={3} maxLength={160} className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-3 px-4 text-sm focus:border-teal-400 focus:bg-white focus:outline-none resize-none" /></div>
           <div><label className="block text-sm font-bold text-gray-700 mb-1.5">کلمات کلیدی</label><I value={seoKeywords} onChange={setSeoKeywords} /></div>
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-2">
+            <Toggle value={siteNoIndex} onChange={setSiteNoIndex} label="کل سایت از موتورهای جستجو پنهان شود (noindex, nofollow)" />
+            <p className="text-xs text-amber-800 leading-6">با روشن‌کردن این گزینه: همهٔ صفحات با متای <code dir="ltr">noindex, nofollow</code> سرو می‌شوند، <code dir="ltr">robots.txt</code> به <code dir="ltr">Disallow: /</code> تبدیل می‌شود و نقشهٔ سایت (<code dir="ltr">sitemap.xml</code>) خالی برمی‌گردد؛ گوگل کل سایت را کراول و ایندکس نمی‌کند.</p>
+            <p className="text-xs text-amber-800 leading-6">تا قبل از آماده‌شدن سایت برای لانچ روشن بگذارید؛ هنگام لانچ آن را خاموش کنید. اعمال نهایی در صفحات کش‌شده ممکن است تا چند دقیقه طول بکشد.</p>
+          </div>
           <h3 className="font-black text-gray-700 border-b border-gray-100 pb-3 pt-4">📊 ابزارهای تحلیل</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div><label className="block text-sm font-bold text-gray-700 mb-1.5">Google Analytics ID</label><I value={googleAnalytics} onChange={setGoogleAnalytics} placeholder="G-XXXXXXXXXX" dir="ltr" /></div>

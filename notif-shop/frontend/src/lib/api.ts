@@ -179,6 +179,8 @@ export interface SiteSettingsPublic {
   notif_time_enabled?: boolean;
   notif_time_title?: string | null;
   notif_time_end?: string | null;
+  // پنهان‌سازی کل سایت از موتورهای جستجو (noindex/nofollow)
+  site_noindex?: boolean;
   card_number?: string | null;
   card_holder?: string | null;
   card_bank?: string | null;
