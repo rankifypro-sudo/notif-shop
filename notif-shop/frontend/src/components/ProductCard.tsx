@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Heart, Star, ShoppingCart, Eye, ArrowLeft, Check, Share2, ThumbsUp, MessageCircle } from 'lucide-react';
@@ -18,6 +18,21 @@ const writeLikedSet = (set: Set<number>) => {
   try { localStorage.setItem(LIKED_KEY, JSON.stringify([...set])); } catch { /* بی‌صدا */ }
 };
 
+/* ── نوار اکشن شناور (لایک/کامنت/اشتراک/علاقه‌مندی/مشاهده) ── */
+const railBtn =
+  'relative h-10 w-10 rounded-xl flex items-center justify-center text-white/85 ' +
+  'hover:text-white hover:bg-white/15 transition-all duration-200 active:scale-90 ' +
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300/80 cursor-pointer';
+const railBtnActive = (tone: 'teal' | 'rose' | 'emerald') =>
+  tone === 'teal'
+    ? ' bg-gradient-to-br from-teal-400 to-teal-600 text-white shadow-[0_8px_22px_rgba(0,139,114,0.45)] hover:bg-none'
+    : tone === 'rose'
+      ? ' bg-gradient-to-br from-rose-400 to-red-600 text-white shadow-[0_8px_22px_rgba(244,63,94,0.45)] hover:bg-none'
+      : ' bg-gradient-to-br from-emerald-400 to-green-600 text-white shadow-[0_8px_22px_rgba(16,185,129,0.45)] hover:bg-none';
+const railBadge =
+  'absolute -top-1.5 -left-1.5 min-w-[20px] h-5 px-1 rounded-full text-[9px] font-black ' +
+  'flex items-center justify-center shadow-md ring-1 ring-black/10 tabular-nums leading-none';
+
 interface ProductCardProps {
   product: Product;
 }
@@ -32,11 +47,6 @@ export default function ProductCard({ product }: ProductCardProps) {
   const [likeCount, setLikeCount] = useState<number>(() => product.likes ?? 0);
   const [liked, setLiked] = useState<boolean>(() => readLikedSet().has(product.id));
   const [likeBusy, setLikeBusy] = useState(false);
-  /* گارد درگ: اگر اشاره (ماوس/لمس) بیش از ۱۰ پیکسل جابه‌جا شده باشد، کلیک بعد از رها کردن
-     بلعیده می‌شود تا درگِ کاروسل به‌اشتباه صفحهٔ محصول را باز نکند */
-  const pointerDown = useRef<{ x: number; y: number } | null>(null);
-  const draggedRef = useRef(false);
-
   useEffect(() => {
     setLikeCount(product.likes ?? 0);
     setLiked(readLikedSet().has(product.id));
@@ -118,34 +128,9 @@ export default function ProductCard({ product }: ProductCardProps) {
     }
   };
 
-  const onPointerDown = (e: React.PointerEvent) => {
-    pointerDown.current = { x: e.clientX, y: e.clientY };
-    draggedRef.current = false;
-  };
-  const onPointerMove = (e: React.PointerEvent) => {
-    if (!pointerDown.current) return;
-    const dx = e.clientX - pointerDown.current.x;
-    const dy = e.clientY - pointerDown.current.y;
-    if (Math.hypot(dx, dy) > 10) draggedRef.current = true;
-  };
-  const onPointerUpOrCancel = () => { pointerDown.current = null; };
-  /* کلیک پس از درگ را قبل از رسیدن به لینک/دکمه‌ها بلع کن */
-  const onClickCapture = (e: React.SyntheticEvent) => {
-    if (draggedRef.current) {
-      e.preventDefault();
-      e.stopPropagation();
-      draggedRef.current = false;
-    }
-  };
-
   return (
     <div
       className="product-card relative bg-white/95 rounded-[22px] overflow-hidden border border-white/80 ring-1 ring-gray-100/70 group shadow-[0_6px_22px_rgba(15,23,42,0.05)]"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUpOrCancel}
-      onPointerCancel={onPointerUpOrCancel}
-      onClickCapture={onClickCapture}
     >
 
       {/* لینک کشیده — کل سطح کارت (از جمله کارت‌های قبل و بعد در کاروسل) صفحهٔ محصول را باز می‌کند؛
@@ -193,54 +178,63 @@ export default function ProductCard({ product }: ProductCardProps) {
           </div>
         )}
 
-        {/* اکشن‌ها — در موبایل همیشه دیده می‌شوند؛ در دسکتاپ با هاور */}
-        <div className="absolute top-14 left-3 z-10 flex flex-col gap-2 transition-all duration-500 opacity-100 translate-x-0 lg:opacity-0 lg:translate-x-4 lg:group-hover:opacity-100 lg:group-hover:translate-x-0">
+        {/* اکشن‌ها — نوار شیشه‌ای شناور؛ موبایل همیشه دیده می‌شود، دسکتاپ با هاور */}
+        <div className="absolute top-14 left-3 z-10 flex flex-col items-center gap-1 p-1.5 rounded-2xl bg-gray-950/45 backdrop-blur-xl border border-white/15 shadow-[0_16px_38px_rgba(2,6,23,0.4)] transition-all duration-500 opacity-100 translate-x-0 lg:opacity-0 lg:-translate-x-4 lg:group-hover:opacity-100 lg:group-hover:translate-x-0">
+          {/* علاقه‌مندی */}
           <button
             onClick={onToggleFavorite}
             aria-label={isFav ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}
             aria-pressed={isFav}
-            className="w-9 h-9 bg-white/95 hover:bg-red-50 rounded-xl flex items-center justify-center transition-all shadow-lg shadow-black/10 hover:scale-110 backdrop-blur-sm border border-white/50"
+            title={isFav ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}
+            className={`${railBtn} ${isFav ? railBtnActive('rose') : ''}`}
           >
-            <Heart size={15} className={isFav ? 'text-red-500 fill-red-500' : 'text-gray-500 hover:text-red-500 transition-colors'} />
+            <Heart size={16} className={isFav ? 'fill-current' : ''} />
           </button>
+
+          {/* لایک — شمارنده روی خود دکمه */}
           <button
             onClick={onToggleLike}
             aria-label={liked ? 'پسندیده‌اید' : 'پسندیدن محصول'}
             aria-pressed={liked}
-            title={liked ? 'پسندیده‌اید' : 'پسندیدن محصول'}
-            className="h-9 px-2 min-w-9 bg-white/95 hover:bg-teal-50 rounded-xl flex items-center justify-center gap-1 transition-all shadow-lg shadow-black/10 hover:scale-110 backdrop-blur-sm border border-white/50"
+            title={liked ? 'پسندیده‌اید — برای لغو دوباره بزنید' : 'پسندیدن محصول'}
+            className={`${railBtn} ${liked ? railBtnActive('teal') : ''}`}
           >
-            <ThumbsUp size={15} className={liked ? 'text-teal-600 fill-teal-600' : 'text-gray-500 hover:text-teal-600 transition-colors'} />
-            <span className="text-[10px] font-black tabular-nums text-gray-600">{toFaDigits(likeCount)}</span>
+            <ThumbsUp size={16} className={liked ? 'fill-current pc-like-pop' : ''} />
+            <span className={`${railBadge} ${liked ? 'bg-yellow-300 text-gray-900' : 'bg-teal-400/90 text-teal-950'}`}>
+              {toFaDigits(likeCount)}
+            </span>
           </button>
+
+          {/* کامنت — مستقیم به بخش نظرات محصول */}
           <Link
             href={`${detailHref}#comments`}
             aria-label="دیدن و ثبت نظر"
             title="نظرات کاربران"
-            className="h-9 px-2 min-w-9 bg-white/95 hover:bg-indigo-50 rounded-xl flex items-center justify-center gap-1 transition-all shadow-lg shadow-black/10 hover:scale-110 backdrop-blur-sm border border-white/50"
+            className={`${railBtn} hover:bg-indigo-500/90`}
           >
-            <MessageCircle size={15} className="text-gray-500 hover:text-indigo-600 transition-colors" />
-            <span className="text-[10px] font-black tabular-nums text-gray-600">{toFaDigits(product.reviews)}</span>
+            <MessageCircle size={16} />
+            <span className={`${railBadge} bg-gradient-to-br from-indigo-400 to-violet-500 text-white`}>
+              {toFaDigits(product.reviews)}
+            </span>
           </Link>
+
+          {/* اشتراک */}
           <button
             onClick={onShare}
             aria-label="اشتراک‌گذاری محصول"
-            className="w-9 h-9 bg-white/95 hover:bg-sky-50 rounded-xl flex items-center justify-center transition-all shadow-lg shadow-black/10 hover:scale-110 backdrop-blur-sm border border-white/50"
+            title="اشتراک‌گذاری محصول"
+            className={`${railBtn} ${shared ? railBtnActive('emerald') : 'hover:bg-sky-500/90'}`}
           >
-            {shared
-              ? <Check size={15} className="text-emerald-600" />
-              : <Share2 size={15} className="text-gray-500 hover:text-sky-600 transition-colors" />}
+            {shared ? <Check size={16} /> : <Share2 size={16} />}
           </button>
-          <Link
-            href={detailHref}
-            aria-label="مشاهدهٔ محصول"
-            className="w-9 h-9 bg-white/95 hover:bg-teal-50 rounded-xl flex items-center justify-center transition-all shadow-lg shadow-black/10 hover:scale-110 backdrop-blur-sm border border-white/50"
-          >
-            <Eye size={15} className="text-gray-500 hover:text-teal-600 transition-colors" />
+
+          {/* مشاهدهٔ جزئیات */}
+          <Link href={detailHref} aria-label="مشاهدهٔ محصول" title="مشاهدهٔ محصول" className={`${railBtn} hover:bg-teal-500/90`}>
+            <Eye size={16} />
           </Link>
         </div>
 
-        {/* Quick add bar — bottom of image on hover */}
+                {/* Quick add bar — bottom of image on hover */}
         <div className="absolute bottom-0 left-0 right-0 translate-y-full group-hover:translate-y-0 transition-transform duration-500 ease-out z-10">
           <button
             onClick={onQuickAdd}

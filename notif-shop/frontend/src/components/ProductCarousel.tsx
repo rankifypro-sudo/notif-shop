@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Swiper, SwiperSlide } from 'swiper/react';
-import { Navigation, EffectCoverflow, Mousewheel, Keyboard } from 'swiper/modules';
+import { Navigation, EffectCoverflow, Keyboard } from 'swiper/modules';
 import 'swiper/css';
 import 'swiper/css/navigation';
 import 'swiper/css/effect-coverflow';
@@ -45,25 +45,20 @@ export default function ProductCarousel({
           </Link>
         </div>
 
-        {/* 3D Coverflow Swiper — smoother + sharper */}
+        {/* 3D Coverflow Swiper — پیش‌فرض‌های کلیک‌سوئیپر (preventClicks) حفظ می‌شوند:
+             لمس/کلیک عادی مثل همیشه کار می‌کند و فقط کلیکِ پس از Swipe بلعیده می‌شود؛
+             اسکرول صفحه هم هرگز توسط کاروسل ربوده نمی‌شود */}
         <Swiper
-          modules={[Navigation, EffectCoverflow, Mousewheel, Keyboard]}
+          modules={[Navigation, EffectCoverflow, Keyboard]}
           navigation
           effect="coverflow"
           grabCursor={true}
           centeredSlides={true}
           loop={true}
-          /* کلیک‌ها را بلاک نکن — کارت‌ها و دکمه‌های اکشن داخل کاروسل باید کار کنند؛
-             ناوبریِ اشتباهی پس از درگ با گارد فاصلهٔ اشاره در ProductCard خنثی می‌شود */
-          preventClicks={false}
-          preventClicksPropagation={false}
-          touchStartPreventDefault={false}
-          speed={820}
-          mousewheel={{ forceToAxis: true, sensitivity: 0.8 }}
+          speed={560}
           keyboard={{ enabled: true }}
-          touchRatio={1.25}
-          resistanceRatio={0.82}
-          followFinger={true}
+          touchRatio={1}
+          resistanceRatio={0.9}
           watchSlidesProgress={true}
           coverflowEffect={{
             rotate: 0,
