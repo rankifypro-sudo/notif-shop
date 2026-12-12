@@ -5,6 +5,10 @@ def _create_order(client):
     return client.post("/api/v1/orders", {
         "customer_name": "مشتری تست",
         "customer_phone": "09120000000",
+        "customer_address": "رشت، خیابان تست، پلاک ۱",
+        "customer_postal_code": "4193939393",
+        "shipping_method": "post",
+        "payment_method": "cod",
         "items": [{"price": 100000, "quantity": 2}, {"price": 50000, "quantity": 1}],
     }, format="json")
 
@@ -13,10 +17,79 @@ def test_create_order_computes_total(client, seed):
     resp = _create_order(client)
     assert resp.status_code == 201, resp.content
     body = resp.json()
-    assert body["total_amount"] == 100000 * 2 + 50000
+    # جمع اقلام ۲۵۰٬۰۰۰ تومان < آستانهٔ ارسال رایگان (۲ میلیون) → هزینهٔ ارسال ۵۰٬۰۰۰ به کل افزوده می‌شود
+    assert body["total_amount"] == 100000 * 2 + 50000 + 50000
+    assert body["shipping_cost"] == 50000
+    assert body["shipping_method"] == "post"
+    assert body["payment_method"] == "cod"
+    assert body["customer_postal_code"] == "4193939393"
     assert body["status"] == "pending"
     assert body["order_number"].startswith("NO-")
     assert len(body["items"]) == 2
+
+
+def test_free_shipping_over_threshold(client, seed):
+    resp = client.post("/api/v1/orders", {
+        "customer_name": "مشتری تست",
+        "customer_phone": "09120000000",
+        "customer_address": "رشت، خیابان تست، پلاک ۱",
+        "customer_postal_code": "4193939393",
+        "shipping_method": "post",
+        "payment_method": "cod",
+        "items": [{"price": 2_000_000, "quantity": 1}],
+    }, format="json")
+    assert resp.status_code == 201, resp.content
+    body = resp.json()
+    assert body["shipping_cost"] == 0
+    assert body["total_amount"] == 2_000_000
+
+
+def test_post_requires_postal_code(client, seed):
+    resp = client.post("/api/v1/orders", {
+        "customer_name": "مشتری تست",
+        "customer_phone": "09120000000",
+        "customer_address": "رشت، خیابان تست، پلاک ۱",
+        "shipping_method": "post",
+        "payment_method": "cod",
+        "items": [{"price": 100_000, "quantity": 1}],
+    }, format="json")
+    assert resp.status_code == 400
+    assert "کد پستی" in resp.json()["detail"]
+
+
+def test_postal_code_must_be_10_digits(client, seed):
+    resp = client.post("/api/v1/orders", {
+        "customer_name": "مشتری تست",
+        "customer_phone": "09120000000",
+        "customer_address": "رشت، خیابان تست، پلاک ۱",
+        "customer_postal_code": "12345",
+        "shipping_method": "post",
+        "payment_method": "cod",
+        "items": [{"price": 100_000, "quantity": 1}],
+    }, format="json")
+    assert resp.status_code == 422
+
+
+def test_disabled_payment_method_rejected(client, seed):
+    from apps.common.models import SiteSetting
+    SiteSetting.objects.update_or_create(key="cod_payment_enabled", defaults={"value": False})
+    resp = _create_order(client)
+    assert resp.status_code == 400
+    assert "پرداخت در محل" in resp.json()["detail"]
+
+
+def test_torobpay_requires_enablement(client, seed):
+    resp = client.post("/api/v1/orders", {
+        "customer_name": "مشتری تست",
+        "customer_phone": "09120000000",
+        "customer_address": "رشت، خیابان تست، پلاک ۱",
+        "customer_postal_code": "4193939393",
+        "shipping_method": "courier",
+        "payment_method": "torobpay",
+        "items": [{"price": 100_000, "quantity": 1}],
+    }, format="json")
+    assert resp.status_code == 400
+    assert "ترب پی" in resp.json()["detail"]
 
 
 def test_list_and_update_status_requires_admin(client, seed, admin_headers):
@@ -63,12 +136,18 @@ def test_order_applies_percent_discount(client, seed):
     resp = client.post("/api/v1/orders", {
         "customer_name": "مشتری تست",
         "customer_phone": "09120000000",
+        "customer_address": "رشت، خیابان تست، پلاک ۱",
+        "customer_postal_code": "4193939393",
+        "shipping_method": "post",
+        "payment_method": "cod",
         "discount_code": "test10",  # حروف کوچک — باید نرمال شود
         "items": [{"price": 1_000_000, "quantity": 1}],
     }, format="json")
     assert resp.status_code == 201, resp.content
     body = resp.json()
-    assert body["total_amount"] == 900_000
+    # ۱٬۰۰۰٬۰۰۰ − ۱۰۰٬۰۰۰ تخفیف + ۵۰٬۰۰۰ هزینهٔ ارسال (جمع < آستانهٔ ارسال رایگان)
+    assert body["total_amount"] == 950_000
+    assert body["shipping_cost"] == 50_000
     assert body["discount_amount"] == 100_000
     assert body["discount_code"] == "TEST10"
     assert DiscountCode.objects.get(code="TEST10").used_count == 1
@@ -127,10 +206,14 @@ def test_my_orders_lists_only_own_phone(client, seed):
     headers, user = _customer_headers()
     client.post("/api/v1/orders", {
         "customer_name": "مشتری من", "customer_phone": "09121112233",
+        "customer_address": "رشت، خیابان تست، پلاک ۱", "customer_postal_code": "4193939393",
+        "shipping_method": "post", "payment_method": "cod",
         "items": [{"price": 100_000, "quantity": 1}],
     }, format="json", **headers)
     client.post("/api/v1/orders", {
         "customer_name": "دیگری", "customer_phone": "09124445566",
+        "customer_address": "رشت، خیابان تست، پلاک ۱", "customer_postal_code": "4193939393",
+        "shipping_method": "post", "payment_method": "cod",
         "items": [{"price": 100_000, "quantity": 1}],
     }, format="json")
     resp = client.get("/api/v1/orders/mine", **headers)
@@ -143,6 +226,8 @@ def test_customer_can_cancel_own_pending_order(client, seed):
     headers, user = _customer_headers()
     created = client.post("/api/v1/orders", {
         "customer_name": "مشتری من", "customer_phone": "09121112233",
+        "customer_address": "رشت، خیابان تست، پلاک ۱", "customer_postal_code": "4193939393",
+        "shipping_method": "post", "payment_method": "cod",
         "items": [{"price": 100_000, "quantity": 1}],
     }, format="json", **headers).json()
     resp = client.post(f"/api/v1/orders/mine/{created['id']}/cancel", **headers)
@@ -154,6 +239,8 @@ def test_customer_cannot_cancel_others_order(client, seed):
     headers, user = _customer_headers()
     created = client.post("/api/v1/orders", {
         "customer_name": "دیگری", "customer_phone": "09124445566",
+        "customer_address": "رشت، خیابان تست، پلاک ۱", "customer_postal_code": "4193939393",
+        "shipping_method": "post", "payment_method": "cod",
         "items": [{"price": 100_000, "quantity": 1}],
     }, format="json").json()
     resp = client.post(f"/api/v1/orders/mine/{created['id']}/cancel", **headers)

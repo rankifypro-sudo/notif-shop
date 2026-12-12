@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
   Star, ShoppingCart, Heart, Loader2, Check, Truck, ShieldCheck, RotateCcw, Minus, Plus, ArrowRight,
-  FileText, ListChecks, ChevronDown, ChevronUp, Cpu, TicketPercent,
+  FileText, ListChecks, ChevronDown, ChevronUp, Cpu, TicketPercent, Share2,
 } from 'lucide-react';
 import { products as fallbackProducts, formatPrice, type Product } from '@/data';
 import { api, mapApiProduct, type ApiProduct } from '@/lib/api';
@@ -27,6 +27,7 @@ export default function ProductDetailPage({ initialProduct = null }: { initialPr
   const [added, setAdded] = useState(false);
   const [isFav, setIsFav] = useState(false);
   const [favBusy, setFavBusy] = useState(false);
+  const [shared, setShared] = useState(false);
   const [activeTab, setActiveTab] = useState<'desc' | 'specs'>('desc');
   const [descExpanded, setDescExpanded] = useState(false);
   const [similarProducts, setSimilarProducts] = useState<Product[]>([]);
@@ -183,6 +184,7 @@ export default function ProductDetailPage({ initialProduct = null }: { initialPr
     );
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1600);
+    window.dispatchEvent(new Event('notif-cart-drawer:open'));
   };
 
   const onToggleFav = async () => {
@@ -191,6 +193,23 @@ export default function ProductDetailPage({ initialProduct = null }: { initialPr
     const result = await toggleFavorite(product.id);
     setFavBusy(false);
     if (result === 'unauthorized') router.push('/account?next=favorites');
+  };
+
+  const onShare = async () => {
+    if (!product) return;
+    const url = `${window.location.origin}/products/${product.slug ?? product.id}`;
+    const text = `${product.name} — «فروشگاه نوتیف»`;
+    try {
+      if (navigator.share) { await navigator.share({ title: product.name, text, url }); return; }
+      throw new Error('no-share-api');
+    } catch (err) {
+      if (err && (err as Error).name === 'AbortError') return;
+      try {
+        await navigator.clipboard.writeText(`${text}\n${url}`);
+        setShared(true);
+        window.setTimeout(() => setShared(false), 1800);
+      } catch { /* کلیپ‌برد در دسترس نیست */ }
+    }
   };
 
   if (loading) {
@@ -322,6 +341,14 @@ export default function ProductDetailPage({ initialProduct = null }: { initialPr
                 }`}
               >
                 <Heart size={20} className={isFav ? 'fill-red-500' : ''} />
+              </button>
+
+              <button
+                onClick={onShare}
+                aria-label="اشتراک‌گذاری محصول"
+                className="w-11 h-11 rounded-xl border border-gray-200 text-gray-500 hover:border-sky-300 hover:text-sky-600 flex items-center justify-center transition-all"
+              >
+                {shared ? <Check size={20} className="text-emerald-600" /> : <Share2 size={20} />}
               </button>
             </div>
 

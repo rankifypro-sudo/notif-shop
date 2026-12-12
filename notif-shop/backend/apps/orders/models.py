@@ -15,12 +15,29 @@ class OrderStatus(str, enum.Enum):
 
 VALID_STATUSES = tuple(s.value for s in OrderStatus)
 
+# روش‌های ارسال مجاز و برچسب فارسی آن‌ها
+SHIPPING_METHODS = ("courier", "post")
+SHIPPING_METHOD_FA = {"courier": "پیک در رشت", "post": "پست سراسری"}
+
+# روش‌های پرداخت مجاز و برچسب فارسی آن‌ها
+PAYMENT_METHODS = ("online", "torobpay", "card", "cod")
+PAYMENT_METHOD_FA = {
+    "online": "درگاه پرداخت بانکی",
+    "torobpay": "ترب پی (اقساطی)",
+    "card": "کارت به کارت",
+    "cod": "پرداخت در محل",
+}
+
 
 class Order(TimeStampModel):
     order_number = models.CharField(max_length=20, unique=True, db_index=True)
     customer_name = models.CharField(max_length=255)
     customer_phone = models.CharField(max_length=20)
     customer_address = models.CharField(max_length=500, blank=True, null=True)
+    customer_postal_code = models.CharField(max_length=10, blank=True, null=True)
+    shipping_method = models.CharField(max_length=20, default="post", db_index=True)
+    shipping_cost = models.BigIntegerField(default=0)
+    payment_method = models.CharField(max_length=20, default="online", db_index=True)
     total_amount = models.BigIntegerField()
     discount_code = models.CharField(max_length=50, blank=True, null=True)
     discount_amount = models.BigIntegerField(default=0)

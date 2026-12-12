@@ -147,6 +147,18 @@ def format_order_message(order, kind: str = "created") -> str:
     header = "🆕 سفارش جدید ثبت شد" if kind == "created" else "❌ سفارش لغو شد"
     status_fa = _STATUS_FA.get(order.status, order.status)
     address = order.customer_address or "—"
+    postal = getattr(order, "customer_postal_code", None) or "—"
+    shipping_method = getattr(order, "shipping_method", "") or ""
+    payment_method = getattr(order, "payment_method", "") or ""
+    shipping_fa = {"courier": "پیک در رشت", "post": "پست سراسری"}.get(shipping_method, shipping_method or "—")
+    payment_fa = {
+        "online": "درگاه پرداخت بانکی",
+        "torobpay": "ترب پی (اقساطی)",
+        "card": "کارت به کارت",
+        "cod": "پرداخت در محل",
+    }.get(payment_method, payment_method or "—")
+    shipping_cost = getattr(order, "shipping_cost", 0) or 0
+    shipping_cost_line = "رایگان" if shipping_cost == 0 else f"{shipping_cost:,.0f} تومان"
     discount = getattr(order, "discount_amount", 0) or 0
     discount_line = f"🏷 کد تخفیف: {order.discount_code} (−{discount:,.0f} تومان)\n" if discount else ""
     return (
@@ -158,6 +170,9 @@ def format_order_message(order, kind: str = "created") -> str:
         f"👤 نام: {order.customer_name}\n"
         f"📞 تلفن: {order.customer_phone}\n"
         f"📍 آدرس: {address}\n"
+        f"📮 کد پستی: {postal}\n"
+        f"🚚 روش ارسال: {shipping_fa} (هزینه: {shipping_cost_line})\n"
+        f"💳 روش پرداخت: {payment_fa}\n"
         f"━━━━━━━━━━━━━━\n"
         f"🛒 اقلام:\n" + "\n".join(lines) + "\n"
         f"━━━━━━━━━━━━━━\n"

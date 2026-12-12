@@ -24,6 +24,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { cartCount, subscribeCart } from '@/lib/cart';
 import { api, type ApiCategory } from '@/lib/api';
+import CartDrawer from '@/components/CartDrawer';
 
 const CATEGORY_ICONS: Record<string, any> = {
   mobile: Smartphone,
@@ -42,6 +43,7 @@ export default function Header() {
   const [mobilePromoIndex, setMobilePromoIndex] = useState(0);
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<number>(0);
+  const [cartOpen, setCartOpen] = useState(false);
   const [logo, setLogo] = useState('');
   const [categories, setCategories] = useState<ApiCategory[]>([]);
   const pathname = usePathname() ?? '/';
@@ -52,6 +54,13 @@ export default function Header() {
     const update = () => setItems(cartCount());
     update();
     return subscribeCart(update);
+  }, []);
+
+  // «افزودن سریع به سبد» از روی کارت محصول → کشوی سبد باز می‌شود
+  useEffect(() => {
+    const open = () => setCartOpen(true);
+    window.addEventListener('notif-cart-drawer:open', open);
+    return () => window.removeEventListener('notif-cart-drawer:open', open);
   }, []);
 
   // لوگو از تنظیمات سایت (پنل مدیریت → ظاهر سایت)
@@ -248,14 +257,14 @@ export default function Header() {
             <Link href="/favorites" aria-label="علاقه‌مندی‌ها" className="hidden md:flex relative p-2 hover:bg-gray-100 rounded-xl transition-colors">
               <Heart size={22} className="text-gray-600" />
             </Link>
-            <Link href="/cart" aria-label="سبد خرید" className="relative p-2 hover:bg-gray-100 rounded-xl transition-colors">
+            <button onClick={() => setCartOpen(true)} aria-label="سبد خرید" aria-haspopup="dialog" className="relative p-2 hover:bg-gray-100 rounded-xl transition-colors">
               <ShoppingCart size={22} className="text-gray-600" />
               {items > 0 && (
                 <span className="absolute -top-0.5 -left-0.5 min-w-5 h-5 px-1 bg-red-500 text-white text-[10px] rounded-full flex items-center justify-center font-bold">
                   {items.toLocaleString('fa-IR')}
                 </span>
               )}
-            </Link>
+            </button>
             <button
               className="lg:hidden p-2 hover:bg-gray-100 rounded-xl transition-colors"
               onClick={() => setMenuOpen(!menuOpen)}
@@ -368,6 +377,7 @@ export default function Header() {
             </div>
 
             {[
+              { label: 'علاقه‌مندی‌های من', to: '/favorites' },
               { label: 'فروشگاه', to: '/products' },
               { label: 'وبلاگ', to: '/blog' },
               { label: 'درباره ما', to: '/about' },
@@ -389,6 +399,8 @@ export default function Header() {
           </nav>
         </div>
       )}
+      {/* کشوی سبد خرید — با کلیک روی آیکون سبد باز می‌شود */}
+      <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
     </header>
   );
 }

@@ -37,6 +37,28 @@ PUBLIC_KEYS = (
     "notif_time_enabled",
     "notif_time_title",
     "notif_time_end",
+    # اطلاعات عمومی فروشگاه (نام/توضیح/شبکه‌های اجتماعی/سئو — همگی غیرمحرمانه)
+    "shop_name",
+    "shop_desc",
+    "shop_phone",
+    "shop_email",
+    "shop_address",
+    "seo_title",
+    "seo_description",
+    "seo_keywords",
+    "google_analytics_id",
+    "google_tag_manager_id",
+    "social_instagram",
+    "social_telegram",
+    "social_whatsapp",
+    # تنظیمات ارسال و روش‌های پرداخت — استورفرانت/چک‌اوت به آن‌ها نیاز دارد
+    "free_shipping_min",
+    "default_shipping_cost",
+    "local_delivery_enabled",
+    "national_shipping_enabled",
+    "online_payment_enabled",
+    "cod_payment_enabled",
+    "card_payment_enabled",
 )
 
 # کلیدهای مجاز برای نوشتن از ادمین (سواستفاده از کلید دلخواه ممکن نیست)
@@ -75,6 +97,23 @@ WRITABLE_KEYS = tuple(k for k in PUBLIC_KEYS if k != "sms_enabled") + (
     "sep_environment",
     "torobpay_token",
     "torobpay_sheba",
+    "shop_name",
+    "shop_desc",
+    "shop_phone",
+    "shop_email",
+    "shop_address",
+    "seo_title",
+    "seo_description",
+    "seo_keywords",
+    "google_analytics_id",
+    "google_tag_manager_id",
+    "social_instagram",
+    "social_telegram",
+    "social_whatsapp",
+    "free_shipping_min",
+    "default_shipping_cost",
+    "local_delivery_enabled",
+    "national_shipping_enabled",
 ) + NOTIFBOT_WRITABLE_KEYS
 
 # کلیدهای محرمانه — فقط برای ادمین برگردانده می‌شود
@@ -99,6 +138,23 @@ DEFAULTS = {
     "torobpay_token": "",
     "torobpay_sheba": "",
     "site_logo": "",
+    "shop_name": "فروشگاه نوتیف",
+    "shop_desc": "خرید آنلاین گوشی و لوازم جانبی دیجیتال با ضمانت اصالت کالا",
+    "shop_phone": "0902748429",
+    "shop_email": "",
+    "shop_address": "رشت – حمیدیان – خیابان جمهوری – نبش کوچه ایثار – پلاک ۲۳ – طبقه همکف",
+    "seo_title": "فروشگاه نوتیف | گوشی و لوازم جانبی با ضمانت اصالت",
+    "seo_description": "خرید آنلاین گوشی موبایل، لوازم جانبی و گجت‌های دیجیتال از فروشگاه نوتیف رشت — ارسال سریع به سراسر کشور، ضمانت اصالت کالا و پرداخت در محل.",
+    "seo_keywords": "نوتیف,فروشگاه موبایل رشت,خرید گوشی,لوازم جانبی موبایل",
+    "google_analytics_id": "",
+    "google_tag_manager_id": "",
+    "social_instagram": "@notif_shop",
+    "social_telegram": "@notif_shop",
+    "social_whatsapp": "",
+    "free_shipping_min": 2_000_000,
+    "default_shipping_cost": 50_000,
+    "local_delivery_enabled": True,
+    "national_shipping_enabled": True,
     "global_discount_percent": 0,
     "global_discount_enabled": False,
     "global_discount_start": "",
@@ -255,7 +311,10 @@ def effective_smsir_config() -> dict:
 
 
 def public_settings() -> dict:
-    return {key: get_setting(key, DEFAULTS.get(key)) for key in PUBLIC_KEYS}
+    data = {key: get_setting(key, DEFAULTS.get(key)) for key in PUBLIC_KEYS}
+    # فقط «آیا درگاه سپ پیکربندی شده» افشا می‌شود — نه خودِ ترمینال/محیط
+    data["sep_configured"] = bool(get_str("sep_terminal_id", "").strip())
+    return data
 
 
 def admin_settings() -> dict:

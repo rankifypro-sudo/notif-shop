@@ -134,7 +134,7 @@ export interface RequestOtpResponse {
 
 // ─── انواع سفارشات / پروموشن / CRM / کاربران / داشبورد ───
 export interface ApiOrderItem { id: number; product_id?: number | null; product_name?: string | null; product_image?: string | null; price: number; quantity: number; }
-export interface ApiOrder { id: number; order_number: string; customer_name: string; customer_phone: string; customer_address?: string | null; total_amount: number; status: string; items: ApiOrderItem[]; created_at?: string; }
+export interface ApiOrder { id: number; order_number: string; customer_name: string; customer_phone: string; customer_address?: string | null; customer_postal_code?: string | null; shipping_method?: string | null; shipping_cost?: number | null; payment_method?: string | null; total_amount: number; status: string; items: ApiOrderItem[]; created_at?: string; }
 export interface ApiPromo { id: number; title: string; subtitle?: string | null; tag?: string | null; cta_text?: string | null; cta_link?: string | null; image?: string | null; image_alt?: string | null; is_active: boolean; sort_order: number; bg_gradient: string; title_color: string; enter_effect: string; show_timer: boolean; timer_hours: number; duration: number; }
 export interface ApiCustomerNote { id: number; customer_id: number; text: string; author: string; created_at?: string | null; }
 export interface ApiCustomer { id: number; name: string; email?: string | null; phone?: string | null; address?: string | null; city?: string | null; tags?: string[] | null; status: string; source?: string | null; total_orders: number; total_spent: number; last_order?: string | null; score: number; created_at?: string; }
@@ -183,6 +183,27 @@ export interface SiteSettingsPublic {
   card_sheba?: string | null;
   card_instructions?: string | null;
   torobpay_enabled?: boolean;
+  online_payment_enabled?: boolean;
+  cod_payment_enabled?: boolean;
+  card_payment_enabled?: boolean;
+  sep_configured?: boolean;
+  shop_name?: string | null;
+  shop_desc?: string | null;
+  shop_phone?: string | null;
+  shop_email?: string | null;
+  shop_address?: string | null;
+  seo_title?: string | null;
+  seo_description?: string | null;
+  seo_keywords?: string | null;
+  google_analytics_id?: string | null;
+  google_tag_manager_id?: string | null;
+  social_instagram?: string | null;
+  social_telegram?: string | null;
+  social_whatsapp?: string | null;
+  free_shipping_min?: number | string | null;
+  default_shipping_cost?: number | string | null;
+  local_delivery_enabled?: boolean;
+  national_shipping_enabled?: boolean;
 }
 
 // ─── نوتیف بات ───
@@ -575,6 +596,9 @@ export const api = {
     customer_name: string;
     customer_phone: string;
     customer_address?: string;
+    customer_postal_code?: string;
+    shipping_method?: 'courier' | 'post';
+    payment_method?: 'online' | 'torobpay' | 'card' | 'cod';
     discount_code?: string;
     items: Array<{ product_id?: number; price: number; quantity: number }>;
   }) =>
@@ -686,9 +710,9 @@ export function mapApiOrder(o: ApiOrder): DemoOrder {
     status: o.status,
     date: d,
     avatar: (o.customer_name ?? '?').trim().charAt(0) || '?',
-    paymentMethod: '—',
-    shippingMethod: '—',
-    address: o.customer_address ?? '—',
+    paymentMethod: ({ online: 'درگاه پرداخت', torobpay: 'ترب پی (اقساطی)', card: 'کارت به کارت', cod: 'پرداخت در محل' } as Record<string, string>)[o.payment_method ?? ''] ?? '—',
+    shippingMethod: ({ courier: 'پیک در رشت', post: 'پست سراسری' } as Record<string, string>)[o.shipping_method ?? ''] ?? '—',
+    address: `${o.customer_address ?? '—'}${o.customer_postal_code ? ` — کد پستی: ${o.customer_postal_code}` : ''}`,
     items,
     notes: [],
   };

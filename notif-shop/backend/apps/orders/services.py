@@ -113,6 +113,64 @@ def _effective_item_prices(items):
     return resolved
 
 
+def _resolve_shipping_and_payment(validated: dict, subtotal: int, discount_amount: int):
+    """روش ارسال/پرداخت را با تنظیمات فروشگاه اعتبارسنجی و هزینهٔ ارسال را محاسبه می‌کند.
+
+    هزینهٔ ارسال: اگر «جمع قابل پرداخت قبل از ارسال» >= آستانهٔ ارسال رایگانِ خودِ ادمین → رایگان،
+    در غیر این صورت «هزینه ارسال پیش‌فرض»ِ تنظیمات. خروجی: (shipping_method, shipping_cost, payment_method, postal, address)
+    """
+    from apps.common import site_settings
+
+    shipping_method = validated.get("shipping_method") or "post"
+    payment_method = validated.get("payment_method") or "online"
+    address = (validated.get("customer_address") or "").strip()
+    postal = (validated.get("customer_postal_code") or "").strip()
+
+    # ─── روش ارسال باید در تنظیمات فروشگاه فعال باشد ───
+    if shipping_method == "courier":
+        if not site_settings.get_bool("local_delivery_enabled", True):
+            raise BusinessRuleError("ارسال با پیک در رشت در حال حاضر غیرفعال است", 400)
+    elif not site_settings.get_bool("national_shipping_enabled", True):
+        raise BusinessRuleError("ارسال پستی به سراسر کشور در حال حاضر غیرفعال است", 400)
+
+    # ─── آدرس/کد پستی برای ارسال پستی اجباری است ───
+    if shipping_method == "post":
+        if not address:
+            raise BusinessRuleError("آدرس ارسال برای پست سراسری الزامی است", 400)
+        if not postal or not (postal.isdigit() and len(postal) == 10):
+            raise BusinessRuleError("کد پستی ۱۰ رقمی برای ارسال پستی الزامی است", 400)
+    elif not address:
+        raise BusinessRuleError("آدرس ارسال الزامی است", 400)
+
+    # ─── روش پرداخت باید در تنظیمات فعال باشد ───
+    payment_flags = {
+        "online": "online_payment_enabled",
+        "torobpay": "torobpay_enabled",
+        "card": "card_payment_enabled",
+        "cod": "cod_payment_enabled",
+    }
+    flag_key = payment_flags.get(payment_method)
+    if flag_key is None:
+        raise BusinessRuleError("روش پرداخت نامعتبر است", 400)
+    if not site_settings.get_bool(flag_key, flag_key != "torobpay_enabled"):
+        labels = {
+            "online": "پرداخت آنلاین از طریق درگاه بانکی",
+            "torobpay": "اقساط ترب پی",
+            "card": "کارت به کارت",
+            "cod": "پرداخت در محل",
+        }
+        raise BusinessRuleError(f"{labels[payment_method]} در حال حاضر غیرفعال است", 400)
+    if payment_method == "online" and not site_settings.get_str("sep_terminal_id", "").strip():
+        # درگاه سپ هنوز از طرف پذیرنده فعال نشده — سفارش با روش پرداخت دیگری ثبت شود
+        raise BusinessRuleError("درگاه پرداخت هنوز پیکربندی نشده است؛ روش پرداخت دیگری انتخاب کنید", 400)
+
+    payable_before_shipping = max(0, subtotal - discount_amount)
+    free_min = site_settings.get_int("free_shipping_min", 2_000_000)
+    default_cost = site_settings.get_int("default_shipping_cost", 50_000)
+    shipping_cost = 0 if payable_before_shipping >= free_min else max(0, default_cost)
+    return shipping_method, shipping_cost, payment_method, postal, address
+
+
 @transaction.atomic
 def create_order(validated: dict, user=None) -> Order:
     items = _effective_item_prices(validated["items"])
@@ -124,12 +182,21 @@ def create_order(validated: dict, user=None) -> Order:
     if discount_code_raw:
         discount_code_obj, discount_amount = promo_services.validate_discount(discount_code_raw, subtotal)
 
+    shipping_method, shipping_cost, payment_method, postal, address = _resolve_shipping_and_payment(
+        validated, subtotal, discount_amount
+    )
+    final_total = max(0, subtotal - discount_amount) + shipping_cost
+
     order = Order.objects.create(
         order_number=_generate_order_number(),
         customer_name=validated["customer_name"],
         customer_phone=validated["customer_phone"],
-        customer_address=validated.get("customer_address"),
-        total_amount=max(0, subtotal - discount_amount),
+        customer_address=address or None,
+        customer_postal_code=postal or None,
+        shipping_method=shipping_method,
+        shipping_cost=shipping_cost,
+        payment_method=payment_method,
+        total_amount=final_total,
         discount_code=discount_code_obj.code if discount_code_obj else None,
         discount_amount=discount_amount,
         status="pending",
