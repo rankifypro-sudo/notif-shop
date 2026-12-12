@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { getSiteNoIndex } from '@/lib/siteSettings';
 
 /**
  * نقشهٔ سایت — کاملاً داینامیک:
@@ -7,6 +8,8 @@ import type { MetadataRoute } from 'next';
  * علاوه بر آن: مسیرهای ثابتی که وجود دارند + مسیرهای اضافه‌ای که ادمین در
  * «سئو تکنیکال» ثبت کرده + (در آینده) هر نوع محتوای جدید همین‌طور خودکار می‌آید.
  */
+export const dynamic = 'force-dynamic';
+
 const API = process.env.API_INTERNAL_URL ?? 'http://localhost:8000';
 const SITE = 'https://notif-shop.ir';
 
@@ -48,6 +51,8 @@ function toDate(value: string | null | undefined, fallback: Date): Date {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  // وقتی ادمین «پنهان‌سازی از موتورهای جستجو» را روشن کرده، نقشهٔ سایت هم خالی سرو می‌شود
+  if (await getSiteNoIndex()) return [];
   const now = new Date();
   const [data, pub] = await Promise.all([
     fetchJson<SitemapData>('/seo/sitemap-data'),

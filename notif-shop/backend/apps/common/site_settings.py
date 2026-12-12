@@ -37,6 +37,8 @@ PUBLIC_KEYS = (
     "notif_time_enabled",
     "notif_time_title",
     "notif_time_end",
+    # پنهان‌سازی کل سایت از موتورهای جستجو (noindex/nofollow) — توسط ادمین قابل تغییر
+    "site_noindex",
     # اطلاعات عمومی فروشگاه (نام/توضیح/شبکه‌های اجتماعی/سئو — همگی غیرمحرمانه)
     "shop_name",
     "shop_desc",
@@ -203,6 +205,7 @@ DEFAULTS = {
     "notif_time_enabled": False,
     "notif_time_title": "نوتیف تایم",
     "notif_time_end": "",
+    "site_noindex": False,
     "notifbot_enabled": True,
     "notifbot_bot_name": "فروشندهٔ بی‌نظیر",
     "notifbot_title": "فروشندهٔ بی‌نظیر",

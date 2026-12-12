@@ -1,8 +1,11 @@
 /**
- * /robots.txt — اگر ادمین در «سئو تکنیکال» متن سفارشی ثبت کرده باشد همان سرو می‌شود،
- * وگرنه پیش‌فرض پروژه. (دینامیک — تغییر پنل حداکثر ظرف چند ثانیه اعمال می‌شود)
+ * /robots.txt — وقتی «پنهان‌سازی سایت از موتورهای جستجو» در تنظیمات ادمین فعال باشد:
+ *   User-agent: * / Disallow: /   (و نقشهٔ سایت خالی می‌شود)
+ * در غیر این صورت متن سفارشی «سئو تکنیکال» یا پیش‌فرض پروژه سرو می‌شود.
+ * دینامیک — تغییر پنل حداکثر ظرف چند دقیقه اعمال می‌شود.
  */
 import { DEFAULT_ROBOTS_TXT } from '@/lib/seoDefaults';
+import { getSiteNoIndex } from '@/lib/siteSettings';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +23,15 @@ async function fetchCustomRobots(): Promise<string> {
 }
 
 export async function GET() {
+  if (await getSiteNoIndex()) {
+    return new Response('User-agent: *\nDisallow: /\n', {
+      headers: {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'public, max-age=60, s-maxage=60',
+        'X-Robots-Tag': 'noindex, nofollow',
+      },
+    });
+  }
   const custom = await fetchCustomRobots();
   const body = custom ? `${custom}\n` : DEFAULT_ROBOTS_TXT;
   return new Response(body, {
