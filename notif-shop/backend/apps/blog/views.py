@@ -5,6 +5,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from apps.common.permissions import IsAdminRole
+from apps.common.exceptions import BusinessRuleError
 from apps.blog import services
 
 
@@ -27,6 +28,8 @@ def blog_posts(request):
     if request.method == "POST":
         return _create_post(request)
     published_only = str(request.query_params.get("published_only", "false")).lower() in ("1", "true", "yes")
+    if not IsAdminRole().has_permission(request, None):
+        published_only = True  # مهمان‌ها فقط نوشته‌های منتشرشده را می‌بینند
     search = request.query_params.get("search")
     return Response(BlogPostSerializer(services.list_posts(published_only=published_only, search=search), many=True).data)
 
@@ -37,13 +40,19 @@ def get_post_by_slug(request, slug: str):
     # شمارش بازدید فقط وقتی که کلاینت صریحاً درخواست کند (مثلاً خودِ صفحهٔ مقاله)؛
     # متادیتای سرور و اسکرین‌شات‌ها با ?count_view=0 شمارش نمی‌کنند.
     count = request.query_params.get("count_view", "1") != "0"
-    return Response(BlogPostSerializer(services.get_post_by_slug(slug, count_view=count)).data)
+    post = services.get_post_by_slug(slug, count_view=count)
+    if not post.is_published and not IsAdminRole().has_permission(request, None):
+        raise BusinessRuleError("نوشته یافت نشد", 404)
+    return Response(BlogPostSerializer(post).data)
 
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def get_post(request, post_id: int):
-    return Response(BlogPostSerializer(services.get_post(post_id)).data)
+    post = services.get_post(post_id)
+    if not post.is_published and not IsAdminRole().has_permission(request, None):
+        raise BusinessRuleError("نوشته یافت نشد", 404)
+    return Response(BlogPostSerializer(post).data)
 
 
 def _create_post(request):

@@ -6,7 +6,7 @@ import {
   Phone, User, CreditCard, Truck, CalendarClock, MessageSquare,
   Package, ChevronLeft, ChevronRight
 } from 'lucide-react';
-import { recentOrders, formatPrice } from '@/dashboard/dashboardData';
+import { formatPrice } from '@/dashboard/dashboardData';
 import { api, mapApiOrder, type DemoOrder } from '@/lib/api';
 
 const statusList = [
@@ -30,14 +30,15 @@ export default function OrdersPage() {
   const [search, setSearch] = useState('');
   const [activeStatus, setActiveStatus] = useState('all');
   const [page, setPage] = useState(1);
-  // منبع اولیه: دادهٔ دمو — در اثر اتصال API با سفارش‌های واقعی جایگزین می‌شود
-  const [orders, setOrders] = useState<DemoOrder[]>(recentOrders as DemoOrder[]);
+  // فقط سفارش‌های واقعی از API — در صورت خطا پیام نمایش داده می‌شود
+  const [orders, setOrders] = useState<DemoOrder[]>([]);
+  const [ordersError, setOrdersError] = useState<string | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<DemoOrder | null>(null);
 
   useEffect(() => {
     api.getOrders('?limit=100')
       .then(data => setOrders(data.map(mapApiOrder)))
-      .catch(() => { /* API در دسترس نیست — دیتای دمو نمایش داده می‌شود */ });
+      .catch(() => setOrdersError('دریافت سفارش‌ها از سرور ناموفق بود — لطفاً اتصال بک‌اند را بررسی کنید.'));
   }, []);
 
   const filtered = useMemo(() =>
@@ -71,7 +72,7 @@ export default function OrdersPage() {
   // ─── Order Detail ───
   if (selectedOrder) {
     const o = selectedOrder;
-    const config = statusConfig[o.status];
+    const config = statusConfig[o.status] ?? statusConfig.pending;
     return (
       <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -180,6 +181,7 @@ export default function OrdersPage() {
   return (
     <div className="p-5 sm:p-6 space-y-5">
       <div><h2 className="text-xl font-black text-gray-800">مدیریت سفارشات</h2><p className="text-sm text-gray-400 mt-0.5">{orders.length} سفارش</p></div>
+      {ordersError && <p className="text-xs font-bold text-red-600 bg-red-50 border border-red-100 rounded-xl px-4 py-2.5">{ordersError}</p>}
 
       {/* Status Tabs */}
       <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
@@ -217,7 +219,7 @@ export default function OrdersPage() {
             </tr></thead>
             <tbody>
               {paginated.map(order => {
-                const c = statusConfig[order.status];
+                const c = statusConfig[order.status] ?? statusConfig.pending;
                 return (
                   <tr key={order.id} className="border-t border-gray-50 hover:bg-gray-50/60 transition-colors group">
                     <td className="px-5 py-4"><p className="text-sm font-black text-gray-800" dir="ltr">{order.id}</p><p className="text-[11px] text-gray-400 mt-1">{order.date}</p></td>

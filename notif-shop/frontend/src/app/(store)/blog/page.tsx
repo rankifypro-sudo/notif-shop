@@ -3,7 +3,8 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Clock, ArrowLeft, Tag } from 'lucide-react';
+import { Clock, ArrowLeft, Tag, Eye } from 'lucide-react';
+import { toFaDigits } from '@/lib/jalali';
 import { blogPosts as fallbackBlogPosts, BlogPost } from '@/data';
 import { api, mapApiBlogPost } from '@/lib/api';
 import Breadcrumb from '@/components/Breadcrumb';
@@ -144,6 +145,9 @@ function BlogListContent() {
                     <div className="flex items-center gap-3 mb-2.5 text-gray-400 text-xs">
                       <span className="flex items-center gap-1"><Clock size={12} />{post.readTime}</span>
                       <span>{post.date}</span>
+                      <span className="flex items-center gap-1 mr-auto text-teal-700 font-bold tabular-nums" title="بازدیدهای این نوشته">
+                        <Eye size={12} />{toFaDigits(post.views ?? 0)} بازدید
+                      </span>
                     </div>
                     <h3 className="font-bold text-gray-800 leading-7 mb-2 line-clamp-2 group-hover:text-teal-700 transition-colors">
                       {post.title}

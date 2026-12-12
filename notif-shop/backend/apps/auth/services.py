@@ -4,9 +4,14 @@
 """
 from datetime import datetime, timezone
 
+import secrets
+
 import jwt
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
+
+# هش جعلی برای مقایسهٔ زمانی یکنواخت وقتی کاربر وجود ندارد (جلوگیری از user enumeration با timing)
+_DUMMY_HASH = make_password(secrets.token_urlsafe(24))
 
 
 def hash_password(raw_password: str) -> str:
@@ -14,10 +19,14 @@ def hash_password(raw_password: str) -> str:
     return make_password(raw_password)
 
 
-def verify_password(raw_password: str, hashed_password: str) -> bool:
-    """بررسی تطابق رمز خام با هش ذخیره‌شده؛ در خطا False (بدون کرش)."""
+def verify_password(raw_password: str, hashed_password: str | None) -> bool:
+    """بررسی تطابق رمز خام با هش ذخیره‌شده؛ در خطا False (بدون کرش).
+
+    اگر کاربر وجود ندارد، به‌جای پرش از هش‌کردن، با هش جعلی مقایسه می‌شود
+    تا تفاوت زمانی قابل سوءاستفاده نباشد.
+    """
     try:
-        return check_password(raw_password, hashed_password)
+        return check_password(raw_password, hashed_password or _DUMMY_HASH)
     except Exception:
         return False
 

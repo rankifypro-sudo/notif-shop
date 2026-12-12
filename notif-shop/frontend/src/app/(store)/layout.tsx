@@ -4,6 +4,7 @@ import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import MobileNav from '@/components/MobileNav';
 import NotifBot from '@/components/NotifBot';
+import VisitorTracker from '@/components/VisitorTracker';
 
 // Store chrome (announcement bar + header + footer + mobile nav),
 // shared by every public storefront page.
@@ -20,6 +21,7 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
       <Footer />
       <MobileNav />
       <NotifBot />
+      <VisitorTracker />
     </div>
   );
 }

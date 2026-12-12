@@ -64,6 +64,7 @@ class Product(TimeStampModel):
     # امتیاز/بازار
     rating = models.FloatField(default=0)
     reviews_count = models.IntegerField(default=0)
+    likes = models.BigIntegerField(default=0)
     brand = models.CharField(max_length=100, blank=True, null=True)
     tags = models.JSONField(blank=True, null=True)
 
@@ -126,3 +127,19 @@ class ProductVariation(TimeStampModel):
 
     def __str__(self) -> str:
         return f"{self.product_id} variation #{self.pk}"
+class ProductReview(TimeStampModel):
+    """نظر کاربران روی محصول — نمایشی در صفحهٔ محصول."""
+
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="reviews", db_index=True)
+    author_name = models.CharField(max_length=60, default="مهمان")
+    text = models.CharField(max_length=1000)
+    rating = models.IntegerField(blank=True, null=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "product_reviews"
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["product", "is_active", "-created_at"], name="review_product_active_idx")]
+
+    def __str__(self) -> str:
+        return f"نظر {self.author_name} روی {self.product_id}"

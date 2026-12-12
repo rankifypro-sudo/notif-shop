@@ -1,7 +1,7 @@
 """سریالایزرهای محصولات — خروجی دقیقاً هم‌شکل نسخهٔ قبلی است."""
 from rest_framework import serializers
 
-from apps.products.models import Category, Product, ProductAttribute, ProductVariation
+from apps.products.models import ProductReview, Category, Product, ProductAttribute, ProductVariation
 
 
 # ─── دسته‌بندی‌ها ───
@@ -125,7 +125,7 @@ class ProductResponseSerializer(serializers.ModelSerializer):
         fields = [
             "id", "name", "slug", "description", "full_description", "price", "original_price", "discount",
             "stock", "badge", "is_active", "is_featured", "is_new", "status",
-            "rating", "reviews_count", "brand", "image", "gallery",
+            "rating", "reviews_count", "likes", "brand", "image", "gallery",
             "seo_score", "readability_score", "specs",
             "category", "attributes", "variations",
         ]
@@ -145,3 +145,15 @@ class ProductResponseSerializer(serializers.ModelSerializer):
             data["price"] = round(base * (1 - eff / 100))
             data["discount"] = eff
         return data
+
+
+class ReviewResponseSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProductReview
+        fields = ["id", "product_id", "author_name", "text", "rating", "created_at"]
+
+
+class ReviewCreateSerializer(serializers.Serializer):
+    author_name = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
+    text = serializers.CharField(max_length=1000)
+    rating = serializers.IntegerField(min_value=1, max_value=5, required=False, allow_null=True)

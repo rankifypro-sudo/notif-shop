@@ -5,7 +5,7 @@ API محصولات و دسته‌بندی‌ها.
 - مسیرهای مدیریتی (POST/PUT/DELETE/آپلود): نیازمند توکن ادمین
 """
 from rest_framework import status
-from rest_framework.decorators import api_view, parser_classes, permission_classes
+from rest_framework.decorators import api_view, parser_classes, permission_classes, throttle_classes
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -14,6 +14,7 @@ from rest_framework.views import APIView
 from apps.common.exceptions import BusinessRuleError
 from apps.common.permissions import IsAdminRole
 from apps.common.uploads import save_upload
+from apps.common.throttling import LikeRateThrottle, ReviewsRateThrottle
 from apps.products import services
 from apps.products.serializers import (
     AttributeCreateSerializer, AttributeSerializer,
@@ -196,3 +197,42 @@ class CategoryDetail(APIView):
     def delete(self, request, category_id: int):
         services.delete_category(category_id)
         return Response({"message": "دسته‌بندی حذف شد"})
+
+
+# ───────────────────────── لایک و نظرات ─────────────────────────
+@api_view(["POST", "DELETE"])
+@permission_classes([AllowAny])
+@throttle_classes([LikeRateThrottle])
+def like_product(request, product_id: int):
+    """لایک (POST) / خروج از لایک (DELETE) — عمومی؛ شمارنده اتمی."""
+    delta = +1 if request.method == "POST" else -1
+    return Response(services.like_product(product_id, delta))
+
+
+@api_view(["GET", "POST"])
+@permission_classes([AllowAny])
+@throttle_classes([ReviewsRateThrottle])
+def product_reviews(request, product_id: int):
+    """GET: لیست نظرات · POST: ثبت نظر جدید — عمومی."""
+    if request.method == "GET":
+        rows = [
+            {
+                "id": r.id, "product_id": r.product_id, "author_name": r.author_name,
+                "text": r.text, "rating": r.rating,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in services.list_reviews(product_id)
+        ]
+        return Response(rows)
+    from apps.products.serializers import ReviewCreateSerializer
+    serializer = ReviewCreateSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    review = services.create_review(product_id, serializer.validated_data)
+    return Response(
+        {
+            "id": review.id, "product_id": review.product_id, "author_name": review.author_name,
+            "text": review.text, "rating": review.rating,
+            "created_at": review.created_at.isoformat() if review.created_at else None,
+        },
+        status=201,
+    )

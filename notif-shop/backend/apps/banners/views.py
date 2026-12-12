@@ -3,7 +3,7 @@ API بنرها — مدیریت (لیست/ایجاد/ویرایش/حذف/toggle/
 /active و کلیک/نمایش و جزئیات GET عمومی هستند.
 """
 from rest_framework import status
-from rest_framework.decorators import api_view, parser_classes, permission_classes
+from rest_framework.decorators import api_view, parser_classes, permission_classes, throttle_classes
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from apps.common.exceptions import BusinessRuleError
 from apps.common.permissions import IsAdminRole
 from apps.common.uploads import save_upload
+from apps.common.throttling import BannerStatsRateThrottle
 from apps.banners import services
 from apps.banners.models import VALID_PLACEMENTS
 from apps.banners.serializers import BannerCreateSerializer, BannerSerializer, BannerUpdateSerializer
@@ -83,6 +84,7 @@ def banner_reorder(request):
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes([BannerStatsRateThrottle])
 def banner_impression(request, banner_id: int):
     services.track_event(banner_id, "impression")
     return Response({"ok": True})
@@ -90,6 +92,7 @@ def banner_impression(request, banner_id: int):
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes([BannerStatsRateThrottle])
 def banner_click(request, banner_id: int):
     services.track_event(banner_id, "click")
     return Response({"ok": True})

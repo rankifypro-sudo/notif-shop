@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { sanitizeHtml } from '@/lib/sanitizeHtml';
 import {
   Bold, Italic, Underline, Strikethrough, List, ListOrdered,
   Quote, Link2, AlignLeft, AlignCenter, AlignRight, AlignJustify,
@@ -27,7 +28,8 @@ export default function ClassicEditor({
 
   useEffect(() => {
     if (mode === 'visual' && editorRef.current && editorRef.current.innerHTML !== value) {
-      editorRef.current.innerHTML = value || '';
+      // قبل از نوشتن در DOM پاک‌سازی می‌شود (دفاع در برابر XSS ذخیره‌شده)
+      editorRef.current.innerHTML = sanitizeHtml(value || '');
     }
   }, [value, mode]);
 

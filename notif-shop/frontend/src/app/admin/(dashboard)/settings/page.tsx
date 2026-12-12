@@ -270,8 +270,18 @@ export default function SettingsPage() {
       });
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
-    } catch {
-      alert('ذخیره تنظیمات ناموفق بود');
+    } catch (err) {
+      // نمایش دلیل واقعی (کد HTTP + پیام سرور) تا عیب‌یابی محلی ساده باشد
+      console.error('settings save failed:', err);
+      const detail = err instanceof Error ? err.message : String(err);
+      const status = (err as { status?: number } | null)?.status;
+      if (status === 401 || status === 403) {
+        alert(`ذخیره تنظیمات ناموفق بود — نشست ادمین منقضی/نامعتبر است (${status}). دوباره وارد شوید.`);
+      } else if (typeof status === 'number') {
+        alert(`ذخیره تنظیمات ناموفق بود — خطای سرور (${status}): ${detail}`);
+      } else {
+        alert('ذخیره تنظیمات ناموفق بود — ارتباط با سرور برقرار نشد. مطمئن شوید بک‌اند روی پورت ۸۰۰۰ در حال اجراست.');
+      }
     } finally {
       setSaving(false);
     }

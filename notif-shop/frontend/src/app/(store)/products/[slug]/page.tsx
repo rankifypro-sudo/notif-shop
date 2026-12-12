@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import type { ApiProduct } from '@/lib/api';
 import ProductDetailClient from './ProductDetailClient';
+import { jsonLdScript } from '@/lib/jsonLd';
+import AdminSchemas from '@/components/AdminSchemas';
 
 const API = process.env.API_INTERNAL_URL ?? 'http://localhost:8000';
 const SITE = 'https://notif-shop.ir';
@@ -86,8 +88,9 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   return (
     <>
       {jsonLd && (
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }} />
       )}
+      <AdminSchemas location="product" />
       <ProductDetailClient initialProduct={p} />
     </>
   );

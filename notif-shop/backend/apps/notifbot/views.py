@@ -1,4 +1,5 @@
 """Endpointهای عمومی «فروشندهٔ بی‌نظیر» (بدون احراز هویت؛ با محدودیت نرخ)."""
+import hmac
 import hashlib
 import logging
 import re
@@ -215,7 +216,7 @@ def live_poll(request):
 def telegram_webhook(request):
     secret = ns.get_str("notifbot_tg_secret")
     hdr = request.META.get("HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN", "")
-    if not secret or hdr != secret:
+    if not secret or not hmac.compare_digest(hdr, secret):
         return Response({"ok": False}, status=403)
     u = request.data if isinstance(request.data, dict) else {}
     m = u.get("message") if isinstance(u, dict) else None
@@ -235,7 +236,7 @@ def telegram_webhook(request):
 def bale_webhook(request, secret: str):
     from . import bale_bridge
     expected = bale_bridge.webhook_secret()
-    if not expected or secret != expected:
+    if not expected or not hmac.compare_digest(secret, expected):
         return Response({"ok": False}, status=403)
     update = request.data if isinstance(request.data, dict) else {}
     try:
