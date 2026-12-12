@@ -136,7 +136,7 @@ export interface RequestOtpResponse {
 
 // ─── انواع سفارشات / پروموشن / CRM / کاربران / داشبورد ───
 export interface ApiOrderItem { id: number; product_id?: number | null; product_name?: string | null; product_image?: string | null; price: number; quantity: number; }
-export interface ApiOrder { id: number; order_number: string; customer_name: string; customer_phone: string; customer_address?: string | null; customer_postal_code?: string | null; shipping_method?: string | null; shipping_cost?: number | null; payment_method?: string | null; total_amount: number; status: string; items: ApiOrderItem[]; created_at?: string; }
+export interface ApiOrder { id: number; order_number: string; customer_name: string; customer_phone: string; customer_address?: string | null; customer_postal_code?: string | null; shipping_method?: string | null; shipping_cost?: number | null; payment_method?: string | null; total_amount: number; status: string; items: ApiOrderItem[]; created_at?: string; tipax_order_id?: string | null; tipax_trace_code?: string | null; tipax_sync_error?: string | null; }
 export interface ApiPromo { id: number; title: string; subtitle?: string | null; tag?: string | null; cta_text?: string | null; cta_link?: string | null; image?: string | null; image_alt?: string | null; is_active: boolean; sort_order: number; bg_gradient: string; title_color: string; enter_effect: string; show_timer: boolean; timer_hours: number; duration: number; }
 export interface ApiCustomerNote { id: number; customer_id: number; text: string; author: string; created_at?: string | null; }
 export interface ApiCustomer { id: number; name: string; email?: string | null; phone?: string | null; address?: string | null; city?: string | null; tags?: string[] | null; status: string; source?: string | null; total_orders: number; total_spent: number; last_order?: string | null; score: number; created_at?: string; }
@@ -206,6 +206,7 @@ export interface SiteSettingsPublic {
   default_shipping_cost?: number | string | null;
   local_delivery_enabled?: boolean;
   national_shipping_enabled?: boolean;
+  tipax_enabled?: boolean;
 }
 
 // ─── نوتیف بات ───
@@ -270,6 +271,24 @@ export interface SiteSettingsAdmin extends SiteSettingsPublic, NotifbotSettings 
   sep_environment?: 'test' | 'live' | string | null;
   torobpay_token?: string | null;
   torobpay_sheba?: string | null;
+  tipax_environment?: 'test' | 'live' | string | null;
+  tipax_username?: string | null;
+  tipax_api_key?: string | null;
+  tipax_password?: string | null;
+  tipax_origin_city_id?: string | null;
+  tipax_origin_address?: string | null;
+  tipax_origin_postal_code?: string | null;
+  tipax_sender_name?: string | null;
+  tipax_sender_mobile?: string | null;
+  tipax_weight?: number | string | null;
+  tipax_length?: number | string | null;
+  tipax_width?: number | string | null;
+  tipax_height?: number | string | null;
+  tipax_pack_type?: number | string | null;
+  tipax_payment_type?: number | string | null;
+  tipax_pickup_type?: number | string | null;
+  tipax_distribution_type?: number | string | null;
+  tipax_service_id?: number | string | null;
 }
 
 // ─── سئوی تکنیکال (پنل مدیریت) ───
@@ -387,6 +406,7 @@ export async function apiFetch<T>(
     try {
       const body = await res.json();
       if (body?.detail) detail = typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail);
+      else if (typeof body?.error === 'string') detail = body.error;
     } catch { /* بدنه JSON نیست */ }
     throw new ApiError(res.status, detail);
   }
@@ -534,6 +554,7 @@ async function customerFetch<T>(path: string, init: RequestInit = {}): Promise<T
     try {
       const body = await res.json();
       if (body?.detail) detail = typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail);
+      else if (typeof body?.error === 'string') detail = body.error;
     } catch { /* بدنه JSON نیست */ }
     throw new ApiError(res.status, detail);
   }
@@ -707,12 +728,23 @@ export const api = {
   getTopProducts: () => apiFetch<ApiTopProduct[]>('/dashboard/top-products'),
 
   // سفارش (چک‌اوت)
+  // تیپاکس (ای‌تیپاکس) — تست اتصال، شهرهای مقصد، ثبت سفارش (ادمین)
+  tipaxTest: () =>
+    apiFetch<{ ok: boolean; error?: string; credit?: number | string | null; environment?: string }>('/orders/tipax/test', { method: 'POST', body: '{}' }),
+  tipaxCities: () =>
+    apiFetch<{ cities: Array<{ id: number; title: string; state: string }>; error?: string }>('/orders/tipax/cities'),
+  tipaxRegisterOrder: (orderId: number, destinationCityId: number) =>
+    apiFetch<{ ok: boolean; error?: string; tipax_order_id?: string; tipax_trace_code?: string; message?: string }>(
+      `/orders/${orderId}/tipax-register`,
+      { method: 'POST', body: JSON.stringify({ destination_city_id: destinationCityId }) },
+    ),
+
   createOrder: (payload: {
     customer_name: string;
     customer_phone: string;
     customer_address?: string;
     customer_postal_code?: string;
-    shipping_method?: 'courier' | 'post';
+    shipping_method?: 'courier' | 'post' | 'tipax';
     payment_method?: 'online' | 'torobpay' | 'card' | 'cod';
     discount_code?: string;
     items: Array<{ product_id?: number; price: number; quantity: number }>;
@@ -805,7 +837,8 @@ export interface DemoOrderNote { date: string; text: string; type: string }
 export interface DemoOrder {
   id: string; numericId?: number; customer: string; phone: string; product: string;
   amount: number; status: string; date: string; avatar: string;
-  paymentMethod: string; shippingMethod: string; address: string;
+  paymentMethod: string; shippingMethod: string; shippingMethodRaw?: string; address: string;
+  tipaxOrderId?: string; tipaxTraceCode?: string; tipaxSyncError?: string;
   items: DemoOrderItem[]; notes: DemoOrderNote[];
 }
 export function mapApiOrder(o: ApiOrder): DemoOrder {
@@ -828,10 +861,14 @@ export function mapApiOrder(o: ApiOrder): DemoOrder {
     date: d,
     avatar: (o.customer_name ?? '?').trim().charAt(0) || '?',
     paymentMethod: ({ online: 'درگاه پرداخت', torobpay: 'ترب پی (اقساطی)', card: 'کارت به کارت', cod: 'پرداخت در محل' } as Record<string, string>)[o.payment_method ?? ''] ?? '—',
-    shippingMethod: ({ courier: 'پیک در رشت', post: 'پست سراسری' } as Record<string, string>)[o.shipping_method ?? ''] ?? '—',
+    shippingMethod: ({ courier: 'پیک در رشت', post: 'پست سراسری', tipax: 'تیپاکس' } as Record<string, string>)[o.shipping_method ?? ''] ?? '—',
+    shippingMethodRaw: o.shipping_method ?? '',
     address: `${o.customer_address ?? '—'}${o.customer_postal_code ? ` — کد پستی: ${o.customer_postal_code}` : ''}`,
     items,
     notes: [],
+    tipaxOrderId: o.tipax_order_id || undefined,
+    tipaxTraceCode: o.tipax_trace_code || undefined,
+    tipaxSyncError: o.tipax_sync_error || undefined,
   };
 }
 

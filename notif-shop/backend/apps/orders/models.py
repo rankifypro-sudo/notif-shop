@@ -16,8 +16,8 @@ class OrderStatus(str, enum.Enum):
 VALID_STATUSES = tuple(s.value for s in OrderStatus)
 
 # روش‌های ارسال مجاز و برچسب فارسی آن‌ها
-SHIPPING_METHODS = ("courier", "post")
-SHIPPING_METHOD_FA = {"courier": "پیک در رشت", "post": "پست سراسری"}
+SHIPPING_METHODS = ("courier", "post", "tipax")
+SHIPPING_METHOD_FA = {"courier": "پیک در رشت", "post": "پست سراسری", "tipax": "تیپاکس"}
 
 # روش‌های پرداخت مجاز و برچسب فارسی آن‌ها
 PAYMENT_METHODS = ("online", "torobpay", "card", "cod")
@@ -42,6 +42,10 @@ class Order(TimeStampModel):
     discount_code = models.CharField(max_length=50, blank=True, null=True)
     discount_amount = models.BigIntegerField(default=0)
     status = models.CharField(max_length=20, default=OrderStatus.pending.value, db_index=True)
+    # تیپاکس (ای‌تیپاکس) — در صورت فعال بودن «ثبت خودکار»، پس از ثبت سفارش توسط سرویس تیپاکس پر می‌شوند
+    tipax_order_id = models.CharField(max_length=64, blank=True, default="")
+    tipax_trace_code = models.CharField(max_length=64, blank=True, default="")
+    tipax_sync_error = models.TextField(blank=True, default="")
 
     user = models.ForeignKey(
         "users.User", on_delete=models.SET_NULL, blank=True, null=True, related_name="orders"

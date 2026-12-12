@@ -12,6 +12,29 @@ type Tab = 'widget' | 'sales' | 'telegram' | 'bale' | 'texts';
 
 const faNum = (n: number | string) => String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.charAt(+d));
 
+const Input = ({ value, onChange, placeholder, dir, type = 'text' }: any) => (
+  <input type={type} value={value} onChange={(e: any) => onChange(e.target.value)} placeholder={placeholder} dir={dir}
+    className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm focus:border-teal-400 focus:bg-white focus:outline-none transition-all" />
+);
+const SecretInput = ({ value, onChange, placeholder, show, onToggle }: any) => (
+  <div className="flex items-center gap-2">
+    <input type={show ? 'text' : 'password'} value={value} onChange={(e: any) => onChange(e.target.value)} placeholder={placeholder} dir="ltr"
+      autoComplete="new-password"
+      className="flex-1 bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm font-mono focus:border-teal-400 focus:bg-white focus:outline-none transition-all" />
+    <button type="button" onClick={onToggle} className="p-2.5 rounded-xl border-2 border-gray-100 text-gray-400 hover:text-teal-600 hover:border-teal-200 transition-colors" aria-label={show ? 'پنهان کردن' : 'نمایش'}>
+      {show ? <EyeOff size={16} /> : <Eye size={16} />}
+    </button>
+  </div>
+);
+const Toggle = ({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) => (
+  <label className="flex items-center gap-3 cursor-pointer select-none py-2">
+    <div className={`w-11 h-6 rounded-full relative transition-colors ${value ? 'bg-teal-500' : 'bg-gray-200'}`} onClick={() => onChange(!value)}>
+      <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${value ? 'right-0.5' : 'left-0.5'}`} />
+    </div>
+    <span className="text-sm font-bold text-gray-700">{label}</span>
+  </label>
+);
+
 export default function NotifbotAdminPage() {
   const [tab, setTab] = useState<Tab>('widget');
   const [loading, setLoading] = useState(true);
@@ -298,29 +321,6 @@ export default function NotifbotAdminPage() {
       alert('ثبت انجام‌شدن سرنخ ناموفق بود');
     }
   };
-
-  const Input = ({ value, onChange, placeholder, dir, type = 'text' }: any) => (
-    <input type={type} value={value} onChange={(e: any) => onChange(e.target.value)} placeholder={placeholder} dir={dir}
-      className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm focus:border-teal-400 focus:bg-white focus:outline-none transition-all" />
-  );
-  const SecretInput = ({ value, onChange, placeholder, show, onToggle }: any) => (
-    <div className="flex items-center gap-2">
-      <input type={show ? 'text' : 'password'} value={value} onChange={(e: any) => onChange(e.target.value)} placeholder={placeholder} dir="ltr"
-        autoComplete="new-password"
-        className="flex-1 bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm font-mono focus:border-teal-400 focus:bg-white focus:outline-none transition-all" />
-      <button type="button" onClick={onToggle} className="p-2.5 rounded-xl border-2 border-gray-100 text-gray-400 hover:text-teal-600 hover:border-teal-200 transition-colors" aria-label={show ? 'پنهان کردن' : 'نمایش'}>
-        {show ? <EyeOff size={16} /> : <Eye size={16} />}
-      </button>
-    </div>
-  );
-  const Toggle = ({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) => (
-    <label className="flex items-center gap-3 cursor-pointer select-none py-2">
-      <div className={`w-11 h-6 rounded-full relative transition-colors ${value ? 'bg-teal-500' : 'bg-gray-200'}`} onClick={() => onChange(!value)}>
-        <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${value ? 'right-0.5' : 'left-0.5'}`} />
-      </div>
-      <span className="text-sm font-bold text-gray-700">{label}</span>
-    </label>
-  );
 
   const tabs: { id: Tab; label: string; icon: any }[] = [
     { id: 'widget', label: 'ربات و ظاهر', icon: Bot },

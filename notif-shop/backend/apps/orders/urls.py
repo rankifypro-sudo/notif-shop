@@ -8,4 +8,7 @@ urlpatterns = [
     path("mine/<int:order_id>/cancel", views.cancel_my_order, name="orders-mine-cancel"),
     path("<int:order_id>", views.order_detail, name="orders-detail"),
     path("<int:order_id>/status", views.update_status, name="orders-update-status"),
+    path("<int:order_id>/tipax-register", views.tipax_register_order, name="orders-tipax-register"),
+    path("tipax/test", views.tipax_test_connection, name="orders-tipax-test"),
+    path("tipax/cities", views.tipax_cities, name="orders-tipax-cities"),
 ]

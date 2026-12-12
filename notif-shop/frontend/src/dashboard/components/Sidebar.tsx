@@ -50,6 +50,36 @@ const navEntries: NavEntry[] = [
   { label: 'تنظیمات', icon: Settings, to: '/admin/settings' },
 ];
 
+const NavContent = ({ collapsed, renderItem, renderGroup }: { collapsed: boolean; renderItem: (item: NavItem) => any; renderGroup: (group: NavGroup) => any }) => (
+  <div className="flex flex-col h-full">
+    <div className={`flex items-center gap-3 p-5 border-b border-teal-700/50 ${collapsed ? 'justify-center' : ''}`}>
+      <div className="w-9 h-9 bg-yellow-400 rounded-xl flex items-center justify-center shrink-0 shadow-lg shadow-yellow-400/30">
+        <Bell size={18} className="text-teal-900" />
+      </div>
+      {!collapsed && (
+        <div>
+          <span className="text-lg font-black text-white">نوتیف</span>
+          <p className="text-[9px] text-teal-300/60 tracking-widest" style={{ fontFamily: 'Arial' }}>ADMIN PANEL</p>
+        </div>
+      )}
+    </div>
+    <nav className="flex-1 py-4 px-3 space-y-1 overflow-y-auto scrollbar-hide">
+      {navEntries.map(entry => isGroup(entry) ? renderGroup(entry) : renderItem(entry))}
+    </nav>
+    <div className="p-3 border-t border-teal-700/40">
+      <Link href="/" className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-teal-300/60 hover:text-white hover:bg-white/8 transition-all">
+        <ChevronLeft size={18} />
+        {!collapsed && <span className="text-sm font-semibold">بازگشت به سایت</span>}
+      </Link>
+      <button onClick={() => { localStorage.removeItem('admin_token'); window.location.href = '/admin/login'; }}
+        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-400/70 hover:text-red-300 hover:bg-red-500/10 transition-all mt-1 cursor-pointer">
+        <LogOut size={18} />
+        {!collapsed && <span className="text-sm font-semibold">خروج</span>}
+      </button>
+    </div>
+  </div>
+);
+
 export default function Sidebar() {
   const pathname = usePathname() ?? '/';
   const [collapsed, setCollapsed] = useState(false);
@@ -117,35 +147,7 @@ export default function Sidebar() {
     );
   };
 
-  const NavContent = () => (
-    <div className="flex flex-col h-full">
-      <div className={`flex items-center gap-3 p-5 border-b border-teal-700/50 ${collapsed ? 'justify-center' : ''}`}>
-        <div className="w-9 h-9 bg-yellow-400 rounded-xl flex items-center justify-center shrink-0 shadow-lg shadow-yellow-400/30">
-          <Bell size={18} className="text-teal-900" />
-        </div>
-        {!collapsed && (
-          <div>
-            <span className="text-lg font-black text-white">نوتیف</span>
-            <p className="text-[9px] text-teal-300/60 tracking-widest" style={{ fontFamily: 'Arial' }}>ADMIN PANEL</p>
-          </div>
-        )}
-      </div>
-      <nav className="flex-1 py-4 px-3 space-y-1 overflow-y-auto scrollbar-hide">
-        {navEntries.map(entry => isGroup(entry) ? renderGroup(entry) : renderItem(entry))}
-      </nav>
-      <div className="p-3 border-t border-teal-700/40">
-        <Link href="/" className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-teal-300/60 hover:text-white hover:bg-white/8 transition-all">
-          <ChevronLeft size={18} />
-          {!collapsed && <span className="text-sm font-semibold">بازگشت به سایت</span>}
-        </Link>
-        <button onClick={() => { localStorage.removeItem('admin_token'); window.location.href = '/admin/login'; }}
-          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-400/70 hover:text-red-300 hover:bg-red-500/10 transition-all mt-1 cursor-pointer">
-          <LogOut size={18} />
-          {!collapsed && <span className="text-sm font-semibold">خروج</span>}
-        </button>
-      </div>
-    </div>
-  );
+
 
   return (
     <>
@@ -155,7 +157,7 @@ export default function Sidebar() {
           <div className="fixed inset-0 bg-black/60" onClick={() => setMobileOpen(false)} />
           <div className="relative w-72 bg-gradient-to-b from-teal-900 to-teal-950 h-full shadow-2xl">
             <button onClick={() => setMobileOpen(false)} className="absolute top-4 left-4 w-8 h-8 bg-white/10 rounded-lg flex items-center justify-center text-white"><X size={16} /></button>
-            <NavContent />
+            <NavContent collapsed={collapsed} renderItem={renderItem} renderGroup={renderGroup} />
           </div>
         </div>
       )}
@@ -163,7 +165,7 @@ export default function Sidebar() {
         <button onClick={() => setCollapsed(!collapsed)} className="absolute -left-3 top-20 w-6 h-6 bg-teal-700 border border-teal-600 rounded-full flex items-center justify-center text-white z-10 hover:bg-teal-600 transition-colors">
           <ChevronLeft size={12} className={`transition-transform ${collapsed ? 'rotate-180' : ''}`} />
         </button>
-        <NavContent />
+        <NavContent collapsed={collapsed} renderItem={renderItem} renderGroup={renderGroup} />
       </aside>
     </>
   );

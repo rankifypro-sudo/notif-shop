@@ -150,7 +150,7 @@ def format_order_message(order, kind: str = "created") -> str:
     postal = getattr(order, "customer_postal_code", None) or "—"
     shipping_method = getattr(order, "shipping_method", "") or ""
     payment_method = getattr(order, "payment_method", "") or ""
-    shipping_fa = {"courier": "پیک در رشت", "post": "پست سراسری"}.get(shipping_method, shipping_method or "—")
+    shipping_fa = {"courier": "پیک در رشت", "post": "پست سراسری", "tipax": "تیپاکس"}.get(shipping_method, shipping_method or "—")
     payment_fa = {
         "online": "درگاه پرداخت بانکی",
         "torobpay": "ترب پی (اقساطی)",

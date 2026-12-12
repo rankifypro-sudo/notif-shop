@@ -16,6 +16,26 @@ interface ClassicEditorProps {
   label?: string;
 }
 
+const ToolButton = ({
+  onClick,
+  children,
+  title,
+}: {
+  onClick: () => void;
+  children: React.ReactNode;
+  title: string;
+}) => (
+  <button
+    type="button"
+    onMouseDown={(e) => e.preventDefault()}
+    onClick={onClick}
+    title={title}
+    className="w-9 h-9 rounded-xl border border-gray-100 bg-white hover:bg-teal-50 hover:border-teal-200 text-gray-600 hover:text-teal-700 transition-all flex items-center justify-center shadow-sm"
+  >
+    {children}
+  </button>
+);
+
 export default function ClassicEditor({
   value,
   onChange,
@@ -59,26 +79,6 @@ export default function ClassicEditor({
       words: plainText ? plainText.split(' ').length : 0,
     };
   }, [value]);
-
-  const ToolButton = ({
-    onClick,
-    children,
-    title,
-  }: {
-    onClick: () => void;
-    children: React.ReactNode;
-    title: string;
-  }) => (
-    <button
-      type="button"
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={onClick}
-      title={title}
-      className="w-9 h-9 rounded-xl border border-gray-100 bg-white hover:bg-teal-50 hover:border-teal-200 text-gray-600 hover:text-teal-700 transition-all flex items-center justify-center shadow-sm"
-    >
-      {children}
-    </button>
-  );
 
   return (
     <div className="rounded-2xl border-2 border-gray-100 bg-white overflow-hidden shadow-sm">

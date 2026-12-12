@@ -9,6 +9,47 @@ import ShamsiDatePicker from '@/components/ShamsiDatePicker';
 
 type Tab = 'general' | 'seo' | 'social' | 'shipping' | 'payment' | 'contact' | 'about' | 'discount' | 'notiftime' | 'notifications' | 'appearance' | 'notifbot';
 
+const I = ({ value, onChange, placeholder, dir, type = 'text' }: any) => (
+  <input type={type} value={value} onChange={(e: any) => onChange(e.target.value)} placeholder={placeholder} dir={dir}
+    className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm focus:border-teal-400 focus:bg-white focus:outline-none transition-all" />
+);
+
+const Toggle = ({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) => (
+  <label className="flex items-center gap-3 cursor-pointer select-none py-2">
+    <div className={`w-11 h-6 rounded-full relative transition-colors ${value ? 'bg-teal-500' : 'bg-gray-200'}`} onClick={() => onChange(!value)}>
+      <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${value ? 'right-0.5' : 'left-0.5'}`} />
+    </div>
+    <span className="text-sm font-bold text-gray-700">{label}</span>
+  </label>
+);
+
+const ImageUploader = ({ image, target, hint, uploading, onPick, onClear }: { image: string; target: 'contact' | 'about' | 'logo'; hint: string; uploading: 'contact' | 'about' | 'logo' | null; onPick: (t: 'contact' | 'about' | 'logo') => void; onClear: (t: 'contact' | 'about' | 'logo') => void }) => (
+  <div>
+    <label className="block text-sm font-bold text-gray-700 mb-1.5">{target === 'logo' ? 'فایل لوگو' : 'تصویر بنر'}</label>
+    <div
+      onClick={() => onPick(target)}
+      className={`relative border-2 border-dashed border-gray-200 rounded-2xl overflow-hidden cursor-pointer hover:border-teal-400 transition-colors bg-gray-50/50 ${target === 'logo' ? 'h-28' : 'h-40'} flex items-center justify-center`}
+    >
+      {image ? (
+        <>
+          <img src={image} alt={target === 'logo' ? 'لوگوی سایت' : 'پیش‌نمایش بنر'} className={`w-full h-full ${target === 'logo' ? 'object-contain p-3' : 'object-cover'}`} />
+          <div className="absolute inset-0 bg-black/40 opacity-0 hover:opacity-100 transition-opacity flex items-center justify-center text-white text-sm font-bold">تغییر تصویر</div>
+        </>
+      ) : (
+        <div className="text-center text-gray-400">
+          {uploading === target ? <Loader2 size={26} className="animate-spin mx-auto mb-2" /> : <ImageIcon size={26} className="mx-auto mb-2" />}
+          <p className="text-sm font-bold">برای آپلود کلیک کنید</p>
+          <p className="text-[11px] mt-1">JPG, PNG, WebP — {hint}</p>
+        </div>
+      )}
+    </div>
+    {image && (
+      <button onClick={() => onClear(target)}
+        className="mt-2 text-xs font-bold text-red-500 hover:text-red-600">حذف تصویر</button>
+    )}
+  </div>
+);
+
 export default function SettingsPage() {
   const [tab, setTab] = useState<Tab>('general');
   const [saved, setSaved] = useState(false);
@@ -40,6 +81,29 @@ export default function SettingsPage() {
   const [defaultShipCost, setDefaultShipCost] = useState('50000');
   const [localDelivery, setLocalDelivery] = useState(true);
   const [nationalShip, setNationalShip] = useState(true);
+
+  // تیپاکس (ای‌تیپاکس) — اعتبارنامه و اطلاعات مبدأ/بسته
+  const [tipaxEnabled, setTipaxEnabled] = useState(false);
+  const [tipaxEnvironment, setTipaxEnvironment] = useState<'test' | 'live'>('test');
+  const [tipaxUsername, setTipaxUsername] = useState('');
+  const [tipaxApiKey, setTipaxApiKey] = useState('');
+  const [tipaxPassword, setTipaxPassword] = useState('');
+  const [tipaxOriginCityId, setTipaxOriginCityId] = useState('');
+  const [tipaxOriginAddress, setTipaxOriginAddress] = useState('');
+  const [tipaxOriginPostalCode, setTipaxOriginPostalCode] = useState('');
+  const [tipaxSenderName, setTipaxSenderName] = useState('');
+  const [tipaxSenderMobile, setTipaxSenderMobile] = useState('');
+  const [tipaxWeight, setTipaxWeight] = useState('1');
+  const [tipaxLength, setTipaxLength] = useState('30');
+  const [tipaxWidth, setTipaxWidth] = useState('20');
+  const [tipaxHeight, setTipaxHeight] = useState('10');
+  const [tipaxPackType, setTipaxPackType] = useState('20');
+  const [tipaxPaymentType, setTipaxPaymentType] = useState('10');
+  const [tipaxPickupType, setTipaxPickupType] = useState('10');
+  const [tipaxDistributionType, setTipaxDistributionType] = useState('10');
+  const [tipaxServiceId, setTipaxServiceId] = useState('1');
+  const [tipaxTesting, setTipaxTesting] = useState(false);
+  const [tipaxTestResult, setTipaxTestResult] = useState<string | null>(null);
 
   // Payment (persisted to backend)
   const [onlinePayment, setOnlinePayment] = useState(true);
@@ -156,6 +220,25 @@ export default function SettingsPage() {
         if (s.default_shipping_cost != null && s.default_shipping_cost !== '') setDefaultShipCost(String(s.default_shipping_cost));
         if (typeof s.local_delivery_enabled === 'boolean') setLocalDelivery(s.local_delivery_enabled);
         if (typeof s.national_shipping_enabled === 'boolean') setNationalShip(s.national_shipping_enabled);
+        if (typeof s.tipax_enabled === 'boolean') setTipaxEnabled(s.tipax_enabled);
+        if (s.tipax_environment === 'test' || s.tipax_environment === 'live') setTipaxEnvironment(s.tipax_environment);
+        if (s.tipax_username != null) setTipaxUsername(String(s.tipax_username));
+        if (s.tipax_api_key != null) setTipaxApiKey(String(s.tipax_api_key));
+        if (s.tipax_password != null) setTipaxPassword(String(s.tipax_password));
+        if (s.tipax_origin_city_id != null) setTipaxOriginCityId(String(s.tipax_origin_city_id));
+        if (s.tipax_origin_address != null) setTipaxOriginAddress(String(s.tipax_origin_address));
+        if (s.tipax_origin_postal_code != null) setTipaxOriginPostalCode(String(s.tipax_origin_postal_code));
+        if (s.tipax_sender_name != null) setTipaxSenderName(String(s.tipax_sender_name));
+        if (s.tipax_sender_mobile != null) setTipaxSenderMobile(String(s.tipax_sender_mobile));
+        if (s.tipax_weight != null) setTipaxWeight(String(s.tipax_weight));
+        if (s.tipax_length != null) setTipaxLength(String(s.tipax_length));
+        if (s.tipax_width != null) setTipaxWidth(String(s.tipax_width));
+        if (s.tipax_height != null) setTipaxHeight(String(s.tipax_height));
+        if (s.tipax_pack_type != null) setTipaxPackType(String(s.tipax_pack_type));
+        if (s.tipax_payment_type != null) setTipaxPaymentType(String(s.tipax_payment_type));
+        if (s.tipax_pickup_type != null) setTipaxPickupType(String(s.tipax_pickup_type));
+        if (s.tipax_distribution_type != null) setTipaxDistributionType(String(s.tipax_distribution_type));
+        if (s.tipax_service_id != null) setTipaxServiceId(String(s.tipax_service_id));
       })
       .catch(() => setLoadError('بارگذاری تنظیمات از سرور ممکن نشد؛ مقادیر پیش‌فرض نمایش داده می‌شود.'));
     return () => { cancelled = true; };
@@ -164,6 +247,30 @@ export default function SettingsPage() {
   const pickImage = (target: 'contact' | 'about' | 'logo') => {
     uploadTarget.current = target;
     fileRef.current?.click();
+  };
+
+  const clearImage = (target: 'contact' | 'about' | 'logo') => {
+    if (target === 'contact') setContactImage('');
+    else if (target === 'about') setAboutImage('');
+    else setSiteLogo('');
+  };
+
+  // تست اتصال با آخرین مقادیر ذخیره‌شده در سرور انجام می‌شود (ابتدا «ذخیره» کنید)
+  const runTipaxTest = async () => {
+    setTipaxTesting(true);
+    setTipaxTestResult(null);
+    try {
+      const res = await api.tipaxTest();
+      setTipaxTestResult(
+        res.ok
+          ? `✅ اتصال برقرار شد${res.credit != null ? ` — اعتبار/موجودی: ${res.credit}` : ''} (محیط: ${res.environment === 'live' ? 'پروداکشن' : 'تست'})`
+          : `❌ ${res.error ?? 'خطای نامشخص'}`
+      );
+    } catch (err) {
+      setTipaxTestResult(`❌ ${err instanceof Error ? err.message : 'خطای ارتباط'} — آیا ابتدا «ذخیره» کرده‌اید؟`);
+    } finally {
+      setTipaxTesting(false);
+    }
   };
 
   const onFilePicked = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -254,6 +361,25 @@ export default function SettingsPage() {
         default_shipping_cost: Math.max(0, Number(defaultShipCost) || 0),
         local_delivery_enabled: localDelivery,
         national_shipping_enabled: nationalShip,
+        tipax_enabled: tipaxEnabled,
+        tipax_environment: tipaxEnvironment,
+        tipax_username: tipaxUsername.trim(),
+        tipax_api_key: tipaxApiKey.trim(),
+        tipax_password: tipaxPassword,
+        tipax_origin_city_id: tipaxOriginCityId.trim(),
+        tipax_origin_address: tipaxOriginAddress.trim(),
+        tipax_origin_postal_code: tipaxOriginPostalCode.replace(/\D/g, ''),
+        tipax_sender_name: tipaxSenderName.trim(),
+        tipax_sender_mobile: tipaxSenderMobile.replace(/[\s-]/g, ''),
+        tipax_weight: Math.max(0.1, Number(tipaxWeight) || 1),
+        tipax_length: Math.max(1, Number(tipaxLength) || 30),
+        tipax_width: Math.max(1, Number(tipaxWidth) || 20),
+        tipax_height: Math.max(1, Number(tipaxHeight) || 10),
+        tipax_pack_type: Number(tipaxPackType) || 20,
+        tipax_payment_type: Number(tipaxPaymentType) || 10,
+        tipax_pickup_type: Number(tipaxPickupType) || 10,
+        tipax_distribution_type: Number(tipaxDistributionType) || 10,
+        tipax_service_id: Number(tipaxServiceId) || 1,
         online_payment_enabled: onlinePayment,
         cod_payment_enabled: codPayment,
         card_payment_enabled: cardPayment,
@@ -301,47 +427,6 @@ export default function SettingsPage() {
     { id: 'notifications', label: 'پیامک / اعلان‌ها', icon: Bell },
     { id: 'notifbot', label: 'نوتیف بات', icon: Bot },
   ];
-
-  const I = ({ value, onChange, placeholder, dir, type = 'text' }: any) => (
-    <input type={type} value={value} onChange={(e: any) => onChange(e.target.value)} placeholder={placeholder} dir={dir}
-      className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm focus:border-teal-400 focus:bg-white focus:outline-none transition-all" />
-  );
-
-  const Toggle = ({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) => (
-    <label className="flex items-center gap-3 cursor-pointer select-none py-2">
-      <div className={`w-11 h-6 rounded-full relative transition-colors ${value ? 'bg-teal-500' : 'bg-gray-200'}`} onClick={() => onChange(!value)}>
-        <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${value ? 'right-0.5' : 'left-0.5'}`} />
-      </div>
-      <span className="text-sm font-bold text-gray-700">{label}</span>
-    </label>
-  );
-
-  const ImageUploader = ({ image, target, hint }: { image: string; target: 'contact' | 'about' | 'logo'; hint: string }) => (
-    <div>
-      <label className="block text-sm font-bold text-gray-700 mb-1.5">{target === 'logo' ? 'فایل لوگو' : 'تصویر بنر'}</label>
-      <div
-        onClick={() => pickImage(target)}
-        className={`relative border-2 border-dashed border-gray-200 rounded-2xl overflow-hidden cursor-pointer hover:border-teal-400 transition-colors bg-gray-50/50 ${target === 'logo' ? 'h-28' : 'h-40'} flex items-center justify-center`}
-      >
-        {image ? (
-          <>
-            <img src={image} alt={target === 'logo' ? 'لوگوی سایت' : 'پیش‌نمایش بنر'} className={`w-full h-full ${target === 'logo' ? 'object-contain p-3' : 'object-cover'}`} />
-            <div className="absolute inset-0 bg-black/40 opacity-0 hover:opacity-100 transition-opacity flex items-center justify-center text-white text-sm font-bold">تغییر تصویر</div>
-          </>
-        ) : (
-          <div className="text-center text-gray-400">
-            {uploading === target ? <Loader2 size={26} className="animate-spin mx-auto mb-2" /> : <ImageIcon size={26} className="mx-auto mb-2" />}
-            <p className="text-sm font-bold">برای آپلود کلیک کنید</p>
-            <p className="text-[11px] mt-1">JPG, PNG, WebP — {hint}</p>
-          </div>
-        )}
-      </div>
-      {image && (
-        <button onClick={() => (target === 'contact' ? setContactImage('') : target === 'about' ? setAboutImage('') : setSiteLogo(''))}
-          className="mt-2 text-xs font-bold text-red-500 hover:text-red-600">حذف تصویر</button>
-      )}
-    </div>
-  );
 
   const smsReady = smsDriver === 'smsir' && smsirApiKey.trim() && (smsirTemplateId.trim() || smsirLineNumber.trim());
 
@@ -416,6 +501,133 @@ export default function SettingsPage() {
           </div>
           <Toggle value={localDelivery} onChange={setLocalDelivery} label="ارسال با پیک در رشت" />
           <Toggle value={nationalShip} onChange={setNationalShip} label="ارسال پستی به سراسر کشور" />
+
+          {/* ── تیپاکس (ای‌تیپاکس) ── */}
+          <div className="rounded-2xl border border-teal-100 bg-teal-50/30 p-4 space-y-4 mt-2">
+            <Toggle value={tipaxEnabled} onChange={setTipaxEnabled} label="ارسال با تیپاکس (ای‌تیپاکس) — سراسر کشور" />
+            {tipaxEnabled && (
+              <div className="space-y-4 border-t border-teal-100 pt-4">
+                <div className="flex items-start gap-2 text-xs text-teal-900 bg-white/70 border border-teal-100 rounded-xl px-4 py-3 leading-6">
+                  <Info size={14} className="mt-0.5 shrink-0 text-teal-500" />
+                  <span>راهنمای کامل فعال‌سازی در فایل <code dir="ltr">docs/TIPAX.md</code> مخزن آمده است: ساخت حساب در <code dir="ltr">omtest.tipax.ir</code> (تست) و <code dir="ltr">etipaxco.com</code> (پروداکشن)، دریافت «کلید API» از پنل، پر کردن همین فرم، «ذخیره» و سپس «تست اتصال». فروشگاه‌های تازه حتماً ابتدا روی محیط «تست» اجرا کنند.</span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5">محیط اتصال</label>
+                    <select value={tipaxEnvironment} onChange={e => setTipaxEnvironment(e.target.value as 'test' | 'live')}
+                      className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm focus:border-teal-400 focus:outline-none">
+                      <option value="test">تست (omtestapi.tipax.ir)</option>
+                      <option value="live">پروداکشن (omapi.tipax.ir)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5">شناسهٔ شهر مبدأ (cityId)</label>
+                    <I value={tipaxOriginCityId} onChange={setTipaxOriginCityId} dir="ltr" placeholder="مثلاً 1262 برای تهران" type="number" />
+                    <p className="text-[11px] text-gray-400 mt-1">عددی است؛ شناسهٔ شهر فروشگاه را از پنل ای‌تیپاکس (سواگر شهرها) یا پشتیبانی تیپاکس بگیرید.</p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5">نام کاربری ای‌تیپاکس</label>
+                    <I value={tipaxUsername} onChange={setTipaxUsername} dir="ltr" placeholder="username" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5">کلید API (apiKey)</label>
+                    <I value={tipaxApiKey} onChange={setTipaxApiKey} dir="ltr" placeholder="کلید از پنل ← حساب کاربری ← تنظیمات سرویس API" type="password" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5">رمز عبور ای‌تیپاکس</label>
+                    <I value={tipaxPassword} onChange={setTipaxPassword} dir="ltr" placeholder="password" type="password" />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-1.5">آدرس کامل مبدأ (آدرس فروشگاه برای جمع‌آوری)</label>
+                  <I value={tipaxOriginAddress} onChange={setTipaxOriginAddress} placeholder="آدرس دقیق به همراه پلاک و واحد" />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5">کد پستی مبدأ</label>
+                    <I value={tipaxOriginPostalCode} onChange={setTipaxOriginPostalCode} dir="ltr" placeholder="۱۰ رقم" type="number" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5">نام فرستنده</label>
+                    <I value={tipaxSenderName} onChange={setTipaxSenderName} placeholder="مثلاً فروشگاه نوتیف" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5">موبایل فرستنده</label>
+                    <I value={tipaxSenderMobile} onChange={setTipaxSenderMobile} dir="ltr" placeholder="09xxxxxxxxx" />
+                  </div>
+                </div>
+
+                <p className="text-[11px] font-bold text-gray-400 border-t border-teal-100 pt-3">مشخصات پیش‌فرض بسته (برای هر مرسوله)</p>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div><label className="block text-xs font-bold text-gray-600 mb-1">وزن (کیلوگرم)</label><I value={tipaxWeight} onChange={setTipaxWeight} dir="ltr" type="number" /></div>
+                  <div><label className="block text-xs font-bold text-gray-600 mb-1">طول (سانتی‌متر)</label><I value={tipaxLength} onChange={setTipaxLength} dir="ltr" type="number" /></div>
+                  <div><label className="block text-xs font-bold text-gray-600 mb-1">عرض (سانتی‌متر)</label><I value={tipaxWidth} onChange={setTipaxWidth} dir="ltr" type="number" /></div>
+                  <div><label className="block text-xs font-bold text-gray-600 mb-1">ارتفاع (سانتی‌متر)</label><I value={tipaxHeight} onChange={setTipaxHeight} dir="ltr" type="number" /></div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5">نوع بسته‌بندی</label>
+                    <select value={tipaxPackType} onChange={e => setTipaxPackType(e.target.value)}
+                      className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm focus:border-teal-400 focus:outline-none">
+                      <option value="10">۱۰ — پاکت</option>
+                      <option value="20">۲۰ — بسته</option>
+                      <option value="50">۵۰ — مینی پک</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5">نوع پرداخت حمل</label>
+                    <select value={tipaxPaymentType} onChange={e => setTipaxPaymentType(e.target.value)}
+                      className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm focus:border-teal-400 focus:outline-none">
+                      <option value="10">۱۰ — سمت فرستنده (اعتباری)</option>
+                      <option value="20">۲۰ — سمت گیرنده (پسکرایه)</option>
+                      <option value="30">۳۰ — سمت گیرنده (پرداخت در محل)</option>
+                      <option value="40">۴۰ — سمت فرستنده (پرداخت در محل)</option>
+                      <option value="50">۵۰ — سمت فرستنده (کیف پول)</option>
+                      <option value="80">۸۰ — سمت فرستنده (نقدی)</option>
+                    </select>
+                    <p className="text-[11px] text-gray-400 mt-1">سفارش‌های «پرداخت در محل» خودکار با نوع ۳۰ و cod = مبلغ سفارش ثبت می‌شوند.</p>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5">نوع جمع‌آوری</label>
+                    <select value={tipaxPickupType} onChange={e => setTipaxPickupType(e.target.value)}
+                      className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm focus:border-teal-400 focus:outline-none">
+                      <option value="10">۱۰ — جمع‌آوری در محل فرستنده</option>
+                      <option value="20">۲۰ — تحویل در نمایندگی (drop-off)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5">نوع تحویل و سرویس</label>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <I value={tipaxDistributionType} onChange={setTipaxDistributionType} dir="ltr" type="number" placeholder="10" />
+                        <p className="text-[11px] text-gray-400 mt-1">تحویل: ۱۰ = در محل گیرنده</p>
+                      </div>
+                      <div>
+                        <I value={tipaxServiceId} onChange={setTipaxServiceId} dir="ltr" type="number" placeholder="1" />
+                        <p className="text-[11px] text-gray-400 mt-1">سرویس: ۱ = عادی</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <button type="button" onClick={runTipaxTest} disabled={tipaxTesting}
+                    className="flex items-center gap-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition-colors">
+                    {tipaxTesting ? <Loader2 size={14} className="animate-spin" /> : <Truck size={14} />} تست اتصال به تیپاکس
+                  </button>
+                  <span className="text-[11px] text-gray-400">تست، آخرین مقادیر ذخیره‌شده را می‌خواند — ابتدا «ذخیره» کنید.</span>
+                </div>
+                {tipaxTestResult && (
+                  <p className={`text-xs font-bold rounded-xl px-4 py-3 ${tipaxTestResult.startsWith('✅') ? 'text-emerald-700 bg-emerald-50 border border-emerald-100' : 'text-red-600 bg-red-50 border border-red-100'}`}>{tipaxTestResult}</p>
+                )}
+              </div>
+            )}
+          </div>
         </>)}
 
         {tab === 'payment' && (<>
@@ -562,7 +774,7 @@ export default function SettingsPage() {
 
         {tab === 'contact' && (<>
           <h3 className="font-black text-gray-700 border-b border-gray-100 pb-3">📞 تماس با ما</h3>
-          <ImageUploader image={contactImage} target="contact" hint="پیشنهاد: ۱۶۰۰×۹۰۰ پیکسل" />
+          <ImageUploader image={contactImage} target="contact" hint="پیشنهاد: ۱۶۰۰×۹۰۰ پیکسل" uploading={uploading} onPick={pickImage} onClear={clearImage} />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div><label className="block text-sm font-bold text-gray-700 mb-1.5">شماره تماس</label><I value={contactPhone} onChange={setContactPhone} dir="ltr" placeholder="0902748429" /></div>
             <div><label className="block text-sm font-bold text-gray-700 mb-1.5">ایمیل</label><I value={contactEmail} onChange={setContactEmail} dir="ltr" placeholder="info@notif-shop.ir" /></div>
@@ -602,7 +814,7 @@ export default function SettingsPage() {
 
         {tab === 'about' && (<>
           <h3 className="font-black text-gray-700 border-b border-gray-100 pb-3">🏬 بنر بخش درباره ما</h3>
-          <ImageUploader image={aboutImage} target="about" hint="پیشنهاد: ۱۹۲۰×۶۴۰ پیکسل" />
+          <ImageUploader image={aboutImage} target="about" hint="پیشنهاد: ۱۹۲۰×۶۴۰ پیکسل" uploading={uploading} onPick={pickImage} onClear={clearImage} />
           <div><label className="block text-sm font-bold text-gray-700 mb-1.5">عنوان بنر</label><I value={aboutTitle} onChange={setAboutTitle} placeholder="درباره نوتیف" /></div>
           <div><label className="block text-sm font-bold text-gray-700 mb-1.5">زیرعنوان / توضیح کوتاه</label>
             <textarea value={aboutSubtitle} onChange={e => setAboutSubtitle(e.target.value)} rows={3} placeholder="فروشگاه تخصصی موبایل و لوازم جانبی در رشت..." className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm focus:border-teal-400 focus:bg-white focus:outline-none resize-none" />
@@ -735,7 +947,7 @@ export default function SettingsPage() {
 
         {tab === 'appearance' && (<>
           <h3 className="font-black text-gray-700 border-b border-gray-100 pb-3">🎨 ظاهر سایت — لوگوی فروشگاه</h3>
-          <ImageUploader image={siteLogo} target="logo" hint="پیشنهاد: لوگوی افقی با پس‌زمینهٔ شفاف (PNG)، حداقل ۲۴۰×۸۰ پیکسل" />
+          <ImageUploader image={siteLogo} target="logo" hint="پیشنهاد: لوگوی افقی با پس‌زمینهٔ شفاف (PNG)، حداقل ۲۴۰×۸۰ پیکسل" uploading={uploading} onPick={pickImage} onClear={clearImage} />
           <div className="flex items-start gap-2 text-xs text-gray-500 bg-gray-50 rounded-xl px-4 py-3 leading-6">
             <Info size={14} className="mt-0.5 shrink-0 text-gray-400" />
             <span>لوگو پس از «ذخیره تنظیمات» در هدر و فوتر سایت نمایش داده می‌شود. اگر لوگویی انتخاب نشود، نشانگر پیش‌فرض نوتیف نمایش داده می‌شود.</span>
