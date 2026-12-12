@@ -3,8 +3,8 @@ import { toJalaali, toGregorian, isValidJalaaliDate } from 'jalaali-js';
 
 const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
 
-export function toFaDigits(s: string): string {
-  return s.replace(/[0-9]/g, (d) => FA_DIGITS[Number(d)]);
+export function toFaDigits(s: string | number): string {
+  return String(s).replace(/[0-9]/g, (d) => FA_DIGITS[Number(d)]);
 }
 
 export function normalizeDigits(s: string): string {

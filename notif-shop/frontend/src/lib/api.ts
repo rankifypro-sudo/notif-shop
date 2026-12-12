@@ -382,7 +382,23 @@ export interface AdminDiscountCode {
   used_count: number;
   is_active: boolean;
   expires_at: string | null;
+  starts_at: string | null;
+  customer_id: number | null;
+  customer_name: string | null;
   created_at?: string;
+}
+
+export interface DiscountCodePayload {
+  code: string;
+  description: string;
+  discount_type: 'percent' | 'amount';
+  discount_value: number;
+  min_total: number;
+  max_uses: number | null;
+  is_active: boolean;
+  expires_at: string | null;
+  starts_at: string | null;
+  customer_id: number | null;
 }
 
 export interface ValidateDiscountResponse {
@@ -513,8 +529,8 @@ export const api = {
     }),
 
   // کد تخفیف
-  validateDiscount: (code: string, total: number) =>
-    apiFetch<ValidateDiscountResponse>('/promos/codes/validate', { method: 'POST', body: JSON.stringify({ code, total }) }, 'none'),
+  validateDiscount: (code: string, total: number, phone?: string) =>
+    apiFetch<ValidateDiscountResponse>('/promos/codes/validate', { method: 'POST', body: JSON.stringify({ code, total, phone: phone ?? '' }) }, 'none'),
 
   // سفارش‌های مشتری
   getMyOrders: () => customerFetch<ApiMyOrder[]>('/orders/mine'),
@@ -565,8 +581,8 @@ export const api = {
   deletePromo: (id: number) => apiFetch(`/promos/${id}`, { method: 'DELETE' }),
   // کدهای تخفیف (مدیریت)
   getDiscountCodes: () => apiFetch<AdminDiscountCode[]>('/promos/codes'),
-  createDiscountCode: (p: Partial<AdminDiscountCode>) => apiFetch<AdminDiscountCode>('/promos/codes', { method: 'POST', body: JSON.stringify(p) }),
-  updateDiscountCode: (id: number, p: Partial<AdminDiscountCode>) => apiFetch<AdminDiscountCode>(`/promos/codes/${id}`, { method: 'PUT', body: JSON.stringify(p) }),
+  createDiscountCode: (p: DiscountCodePayload) => apiFetch<AdminDiscountCode>('/promos/codes', { method: 'POST', body: JSON.stringify(p) }),
+  updateDiscountCode: (id: number, p: DiscountCodePayload) => apiFetch<AdminDiscountCode>(`/promos/codes/${id}`, { method: 'PUT', body: JSON.stringify(p) }),
   toggleDiscountCode: (id: number) => apiFetch<AdminDiscountCode>(`/promos/codes/${id}/toggle`, { method: 'PATCH' }),
   deleteDiscountCode: (id: number) => apiFetch(`/promos/codes/${id}`, { method: 'DELETE' }),
 
@@ -575,6 +591,8 @@ export const api = {
   createCustomer: (p: Record<string, unknown>) => apiFetch<ApiCustomer>('/crm/customers', { method: 'POST', body: JSON.stringify(p) }),
   updateCustomer: (id: number, p: Record<string, unknown>) => apiFetch<ApiCustomer>(`/crm/customers/${id}`, { method: 'PUT', body: JSON.stringify(p) }),
   deleteCustomer: (id: number) => apiFetch(`/crm/customers/${id}`, { method: 'DELETE' }),
+  getCrmStats: () => apiFetch<{ total: number; active: number; vip: number; inactive: number; total_spent_sum: number }>('/crm/stats'),
+  syncCrmFromOrders: () => apiFetch<{ phones: number; created: number; updated: number }>('/crm/sync-orders', { method: 'POST' }),
   getCustomerNotes: (id: number) => apiFetch<ApiCustomerNote[]>(`/crm/customers/${id}/notes`),
   addCustomerNote: (id: number, text: string) =>
     apiFetch<ApiCustomerNote>(`/crm/customers/${id}/notes`, { method: 'POST', body: JSON.stringify({ text, author: 'ادمین' }) }),

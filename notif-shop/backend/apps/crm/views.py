@@ -62,3 +62,10 @@ def customer_notes(request, customer_id: int):
 @permission_classes([IsAdminRole])
 def crm_stats(request):
     return Response(services.crm_stats())
+
+
+@api_view(["POST"])
+@permission_classes([IsAdminRole])
+def crm_sync_orders(request):
+    """بازسازی آمار مشتریان CRM از روی همهٔ سفارشات (idempotent)."""
+    return Response(services.sync_customers_from_orders())

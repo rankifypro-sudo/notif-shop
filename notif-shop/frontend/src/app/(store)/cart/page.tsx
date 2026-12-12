@@ -110,7 +110,7 @@ export default function CartPage() {
     try { code = localStorage.getItem('notif_discount_code'); } catch { /* ignore */ }
     if (!code || total <= 0) return;
     autoDiscountDone.current = true;
-    api.validateDiscount(code, total)
+    api.validateDiscount(code, total, phone)
       .then((res) => setAppliedDiscount(res))
       .catch(() => { try { localStorage.removeItem('notif_discount_code'); } catch { /* ignore */ } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -157,11 +157,11 @@ export default function CartPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemsFingerprint, similarProducts]);
 
-  // با تغییر جمع سبد، کد تخفیف اعمال‌شده را دوباره اعتبارسنجی کن
+  // با تغییر جمع سبد یا موبایل، کد تخفیف اعمال‌شده را دوباره اعتبارسنجی کن
   useEffect(() => {
     if (!appliedDiscount) return;
     let cancelled = false;
-    api.validateDiscount(appliedDiscount.code, total)
+    api.validateDiscount(appliedDiscount.code, total, phone)
       .then((res) => { if (!cancelled) setAppliedDiscount(res); })
       .catch((err) => {
         if (cancelled) return;
@@ -170,7 +170,7 @@ export default function CartPage() {
       });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [total]);
+  }, [total, phone]);
 
   const applyDiscount = async () => {
     const code = discountInput.trim().toUpperCase();
@@ -178,7 +178,7 @@ export default function CartPage() {
     setDiscountBusy(true);
     setDiscountError(null);
     try {
-      const res = await api.validateDiscount(code, total);
+      const res = await api.validateDiscount(code, total, phone);
       setAppliedDiscount(res);
       setDiscountInput('');
     } catch (err) {

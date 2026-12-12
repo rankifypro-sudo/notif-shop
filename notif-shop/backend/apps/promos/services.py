@@ -54,7 +54,7 @@ def normalize_code(raw: str) -> str:
 
 
 def list_discount_codes():
-    return list(DiscountCode.objects.all())
+    return list(DiscountCode.objects.select_related("customer").all())
 
 
 def create_discount_code(validated: dict) -> DiscountCode:
@@ -104,22 +104,34 @@ def _discount_amount(dc: DiscountCode, total: int) -> int:
     return min(dc.discount_value, total)
 
 
-def validate_discount(code_raw: str, total: int):
+def validate_discount(code_raw: str, total: int, phone: str | None = None):
     """
     بررسی کد تخفیف نسبت به مبلغ سبد.
     خروجی: (discount_code_obj, discount_amount)
     در خطا BusinessRuleError با پیام فارسی می‌اندازد.
+    اگر کد «مختص مشتری خاص» باشد، شمارهٔ موبایل باید با همان مشتری بخواند.
     """
+    from apps.notifbot.fa import norm_mobile
+
     code = normalize_code(code_raw)
     if not code:
         raise BusinessRuleError("کد تخفیف را وارد کنید", 400)
-    dc = DiscountCode.objects.filter(code__iexact=code).first()
+    dc = DiscountCode.objects.select_related("customer").filter(code__iexact=code).first()
     if not dc:
         raise BusinessRuleError("کد تخفیف نامعتبر است", 400)
     if not dc.is_active:
         raise BusinessRuleError("این کد تخفیف غیرفعال شده است", 400)
+    if dc.starts_at and timezone.now() < dc.starts_at:
+        raise BusinessRuleError("این کد تخفیف هنوز فعال نشده است", 400)
     if dc.expires_at and dc.expires_at < timezone.now():
         raise BusinessRuleError("مهلت استفاده از این کد تخفیف تمام شده است", 400)
+    if dc.customer_id:
+        norm = norm_mobile(phone or "")
+        owner = norm_mobile(dc.customer.phone or "") if dc.customer_id else ""
+        if not norm:
+            raise BusinessRuleError("این کد تخفیف اختصاصی است؛ شمارهٔ موبایل خود را وارد کنید", 400)
+        if norm != owner:
+            raise BusinessRuleError("این کد تخفیف مخصوص مشتری دیگری است", 400)
     if dc.max_uses is not None and dc.used_count >= dc.max_uses:
         raise BusinessRuleError("ظرفیت استفاده از این کد تخفیف تکمیل شده است", 400)
     if total < dc.min_total:
