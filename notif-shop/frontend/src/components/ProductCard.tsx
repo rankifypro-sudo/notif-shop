@@ -20,9 +20,9 @@ const writeLikedSet = (set: Set<number>) => {
 
 /* ── نوار اکشن شناور (لایک/کامنت/اشتراک/علاقه‌مندی/مشاهده) ── */
 const railBtn =
-  'relative h-10 w-10 rounded-xl flex items-center justify-center text-white/85 ' +
-  'hover:text-white hover:bg-white/15 transition-all duration-200 active:scale-90 ' +
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300/80 cursor-pointer';
+  'relative h-9 w-9 sm:h-10 sm:w-10 rounded-xl flex items-center justify-center text-gray-500 ' +
+  'hover:text-white hover:bg-gradient-to-br transition-all duration-200 active:scale-90 ' +
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 cursor-pointer';
 const railBtnActive = (tone: 'teal' | 'rose' | 'emerald') =>
   tone === 'teal'
     ? ' bg-gradient-to-br from-teal-400 to-teal-600 text-white shadow-[0_8px_22px_rgba(0,139,114,0.45)] hover:bg-none'
@@ -130,7 +130,7 @@ export default function ProductCard({ product }: ProductCardProps) {
 
   return (
     <div
-      className="product-card relative bg-white/95 rounded-[22px] overflow-hidden border border-white/80 ring-1 ring-gray-100/70 group shadow-[0_6px_22px_rgba(15,23,42,0.05)]"
+      className="product-card relative bg-white/95 rounded-[22px] border border-white/80 ring-1 ring-gray-100/70 group shadow-[0_6px_22px_rgba(15,23,42,0.05)]"
     >
 
       {/* لینک کشیده — کل سطح کارت (از جمله کارت‌های قبل و بعد در کاروسل) صفحهٔ محصول را باز می‌کند؛
@@ -141,8 +141,64 @@ export default function ProductCard({ product }: ProductCardProps) {
         className="absolute inset-0 z-[1] rounded-[22px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
       />
 
+      {/* اکشن‌ها — روی خودِ لبهٔ چپ کارت شناورند (نصف داخل/نصف بیرون) */}
+      <div className="absolute z-20 -left-4 sm:-left-5 top-1/2 -translate-y-1/2 flex flex-col items-center gap-1.5 p-1.5 rounded-2xl bg-white/90 backdrop-blur-md border border-gray-100/90 shadow-[0_12px_30px_rgba(2,6,23,0.22)]">
+        {/* علاقه‌مندی */}
+        <button
+          onClick={onToggleFavorite}
+          aria-label={isFav ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}
+          aria-pressed={isFav}
+          title={isFav ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}
+          className={`${railBtn} ${isFav ? 'bg-gradient-to-br from-rose-500 to-red-600 text-white shadow-[0_6px_16px_rgba(244,63,94,0.45)]' : 'hover:from-rose-400 hover:to-red-500'}`}
+        >
+          <Heart size={17} className={isFav ? 'fill-current' : ''} />
+        </button>
+
+        {/* لایک + شمارش */}
+        <button
+          onClick={onToggleLike}
+          aria-label={liked ? 'پسندیده‌اید' : 'پسندیدن محصول'}
+          aria-pressed={liked}
+          title={liked ? 'پسندیده‌اید — برای لغو دوباره بزنید' : 'پسندیدن محصول'}
+          className={`${railBtn} ${liked ? 'bg-gradient-to-br from-teal-400 to-teal-600 text-white shadow-[0_6px_16px_rgba(0,139,114,0.45)]' : 'hover:from-teal-400 hover:to-teal-600'}`}
+        >
+          <ThumbsUp size={17} className={liked ? 'fill-current pc-like-pop' : ''} />
+          <span className={`${railBadge} ${liked ? 'bg-yellow-300 text-gray-900' : 'bg-teal-500 text-white'}`}>
+            {toFaDigits(likeCount)}
+          </span>
+        </button>
+
+        {/* کامنت → بخش نظرات محصول */}
+        <Link
+          href={`${detailHref}#comments`}
+          aria-label="دیدن و ثبت نظر"
+          title="نظرات کاربران"
+          className={`${railBtn} hover:from-indigo-400 hover:to-violet-500`}
+        >
+          <MessageCircle size={17} />
+          <span className={`${railBadge} bg-gradient-to-br from-indigo-400 to-violet-500 text-white`}>
+            {toFaDigits(product.reviews)}
+          </span>
+        </Link>
+
+        {/* اشتراک */}
+        <button
+          onClick={onShare}
+          aria-label="اشتراک‌گذاری محصول"
+          title="اشتراک‌گذاری محصول"
+          className={`${railBtn} ${shared ? 'bg-gradient-to-br from-emerald-400 to-green-600 text-white shadow-[0_6px_16px_rgba(16,185,129,0.45)]' : 'hover:from-sky-400 hover:to-blue-500'}`}
+        >
+          {shared ? <Check size={17} /> : <Share2 size={17} />}
+        </button>
+
+        {/* مشاهدهٔ جزئیات */}
+        <Link href={detailHref} aria-label="مشاهدهٔ محصول" title="مشاهدهٔ محصول" className={`${railBtn} hover:from-teal-500 hover:to-emerald-500`}>
+          <Eye size={17} />
+        </Link>
+      </div>
+
       {/* ===== Image Section ===== */}
-      <div className="relative h-44 sm:h-52 overflow-hidden bg-gradient-to-br from-gray-50 to-gray-100">
+      <div className="relative h-44 sm:h-52 overflow-hidden rounded-t-[21px] bg-gradient-to-br from-gray-50 to-gray-100">
         <img
           src={product.image}
           alt={product.name}
@@ -178,61 +234,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           </div>
         )}
 
-        {/* اکشن‌ها — نوار شیشه‌ای شناور؛ موبایل همیشه دیده می‌شود، دسکتاپ با هاور */}
-        <div className="absolute top-14 left-3 z-10 flex flex-col items-center gap-1 p-1.5 rounded-2xl bg-gray-950/45 backdrop-blur-xl border border-white/15 shadow-[0_16px_38px_rgba(2,6,23,0.4)] transition-all duration-500 opacity-100 translate-x-0 lg:opacity-0 lg:-translate-x-4 lg:group-hover:opacity-100 lg:group-hover:translate-x-0">
-          {/* علاقه‌مندی */}
-          <button
-            onClick={onToggleFavorite}
-            aria-label={isFav ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}
-            aria-pressed={isFav}
-            title={isFav ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}
-            className={`${railBtn} ${isFav ? railBtnActive('rose') : ''}`}
-          >
-            <Heart size={16} className={isFav ? 'fill-current' : ''} />
-          </button>
-
-          {/* لایک — شمارنده روی خود دکمه */}
-          <button
-            onClick={onToggleLike}
-            aria-label={liked ? 'پسندیده‌اید' : 'پسندیدن محصول'}
-            aria-pressed={liked}
-            title={liked ? 'پسندیده‌اید — برای لغو دوباره بزنید' : 'پسندیدن محصول'}
-            className={`${railBtn} ${liked ? railBtnActive('teal') : ''}`}
-          >
-            <ThumbsUp size={16} className={liked ? 'fill-current pc-like-pop' : ''} />
-            <span className={`${railBadge} ${liked ? 'bg-yellow-300 text-gray-900' : 'bg-teal-400/90 text-teal-950'}`}>
-              {toFaDigits(likeCount)}
-            </span>
-          </button>
-
-          {/* کامنت — مستقیم به بخش نظرات محصول */}
-          <Link
-            href={`${detailHref}#comments`}
-            aria-label="دیدن و ثبت نظر"
-            title="نظرات کاربران"
-            className={`${railBtn} hover:bg-indigo-500/90`}
-          >
-            <MessageCircle size={16} />
-            <span className={`${railBadge} bg-gradient-to-br from-indigo-400 to-violet-500 text-white`}>
-              {toFaDigits(product.reviews)}
-            </span>
-          </Link>
-
-          {/* اشتراک */}
-          <button
-            onClick={onShare}
-            aria-label="اشتراک‌گذاری محصول"
-            title="اشتراک‌گذاری محصول"
-            className={`${railBtn} ${shared ? railBtnActive('emerald') : 'hover:bg-sky-500/90'}`}
-          >
-            {shared ? <Check size={16} /> : <Share2 size={16} />}
-          </button>
-
-          {/* مشاهدهٔ جزئیات */}
-          <Link href={detailHref} aria-label="مشاهدهٔ محصول" title="مشاهدهٔ محصول" className={`${railBtn} hover:bg-teal-500/90`}>
-            <Eye size={16} />
-          </Link>
-        </div>
+        
 
                 {/* Quick add bar — bottom of image on hover */}
         <div className="absolute bottom-0 left-0 right-0 translate-y-full group-hover:translate-y-0 transition-transform duration-500 ease-out z-10">
@@ -253,7 +255,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       </div>
 
       {/* ===== Content Section ===== */}
-      <div className="relative p-4">
+      <div className="relative p-4 rounded-b-[21px] overflow-hidden">
         {/* subtle top border glow */}
         <div className="absolute top-0 left-4 right-4 h-[1px] bg-gradient-to-r from-transparent via-teal-200/50 to-transparent" />
 
