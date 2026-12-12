@@ -53,8 +53,10 @@ export default function ProductCarousel({
           grabCursor={true}
           centeredSlides={true}
           loop={true}
-          preventClicks={true}
-          preventClicksPropagation={true}
+          /* کلیک‌ها را بلاک نکن — کارت‌ها و دکمه‌های اکشن داخل کاروسل باید کار کنند؛
+             ناوبریِ اشتباهی پس از درگ با گارد فاصلهٔ اشاره در ProductCard خنثی می‌شود */
+          preventClicks={false}
+          preventClicksPropagation={false}
           touchStartPreventDefault={false}
           speed={820}
           mousewheel={{ forceToAxis: true, sensitivity: 0.8 }}

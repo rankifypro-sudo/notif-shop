@@ -14,8 +14,17 @@ class OrderCreateSerializer(serializers.Serializer):
     customer_name = serializers.CharField(max_length=255)
     customer_phone = serializers.CharField(max_length=20)
     customer_address = serializers.CharField(max_length=500, required=False, allow_null=True, allow_blank=True)
+    customer_postal_code = serializers.CharField(max_length=10, required=False, allow_blank=True, default="")
+    shipping_method = serializers.ChoiceField(choices=("courier", "post"), default="post")
+    payment_method = serializers.ChoiceField(choices=("online", "torobpay", "card", "cod"), default="online")
     discount_code = serializers.CharField(max_length=50, required=False, allow_blank=True, default="")
     items = OrderItemCreateSerializer(many=True)
+
+    def validate_customer_postal_code(self, value):
+        value = (value or "").strip()
+        if value and (not value.isdigit() or len(value) != 10):
+            raise serializers.ValidationError("کد پستی باید دقیقاً ۱۰ رقمی باشد")
+        return value
 
     def validate_items(self, value):
         if not value:
@@ -39,6 +48,7 @@ class OrderResponseSerializer(serializers.ModelSerializer):
         model = Order
         fields = [
             "id", "order_number", "customer_name", "customer_phone", "customer_address",
+            "customer_postal_code", "shipping_method", "shipping_cost", "payment_method",
             "total_amount", "discount_code", "discount_amount", "status", "items", "created_at",
         ]
 

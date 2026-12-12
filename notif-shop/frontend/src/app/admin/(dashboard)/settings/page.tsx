@@ -138,6 +138,23 @@ export default function SettingsPage() {
         if (s.notif_time_title) setNtTitle(String(s.notif_time_title));
         if (s.notif_time_end) setNtEnd(isoToShamsiDateTime(String(s.notif_time_end)));
         if (s.site_logo != null) setSiteLogo(String(s.site_logo));
+        if (s.shop_name != null) setShopName(String(s.shop_name));
+        if (s.shop_desc != null) setShopDesc(String(s.shop_desc));
+        if (s.shop_phone != null) setPhone(String(s.shop_phone));
+        if (s.shop_email != null) setEmail(String(s.shop_email));
+        if (s.shop_address != null) setAddress(String(s.shop_address));
+        if (s.seo_title != null) setSeoTitle(String(s.seo_title));
+        if (s.seo_description != null) setSeoDesc(String(s.seo_description));
+        if (s.seo_keywords != null) setSeoKeywords(String(s.seo_keywords));
+        if (s.google_analytics_id != null) setGoogleAnalytics(String(s.google_analytics_id));
+        if (s.google_tag_manager_id != null) setGoogleTagManager(String(s.google_tag_manager_id));
+        if (s.social_instagram != null) setInstagram(String(s.social_instagram));
+        if (s.social_telegram != null) setTelegram(String(s.social_telegram));
+        if (s.social_whatsapp != null) setWhatsapp(String(s.social_whatsapp));
+        if (s.free_shipping_min != null && s.free_shipping_min !== '') setFreeShipMin(String(s.free_shipping_min));
+        if (s.default_shipping_cost != null && s.default_shipping_cost !== '') setDefaultShipCost(String(s.default_shipping_cost));
+        if (typeof s.local_delivery_enabled === 'boolean') setLocalDelivery(s.local_delivery_enabled);
+        if (typeof s.national_shipping_enabled === 'boolean') setNationalShip(s.national_shipping_enabled);
       })
       .catch(() => setLoadError('بارگذاری تنظیمات از سرور ممکن نشد؛ مقادیر پیش‌فرض نمایش داده می‌شود.'));
     return () => { cancelled = true; };
@@ -220,6 +237,23 @@ export default function SettingsPage() {
         smsir_api_key: smsirApiKey,
         smsir_line_number: smsirLineNumber,
         smsir_template_id: smsirTemplateId,
+        shop_name: shopName.trim(),
+        shop_desc: shopDesc.trim(),
+        shop_phone: phone.trim(),
+        shop_email: email.trim(),
+        shop_address: address.trim(),
+        seo_title: seoTitle.trim(),
+        seo_description: seoDesc.trim(),
+        seo_keywords: seoKeywords.trim(),
+        google_analytics_id: googleAnalytics.trim(),
+        google_tag_manager_id: googleTagManager.trim(),
+        social_instagram: instagram.trim(),
+        social_telegram: telegram.trim(),
+        social_whatsapp: whatsapp.trim(),
+        free_shipping_min: Math.max(0, Number(freeShipMin) || 0),
+        default_shipping_cost: Math.max(0, Number(defaultShipCost) || 0),
+        local_delivery_enabled: localDelivery,
+        national_shipping_enabled: nationalShip,
         online_payment_enabled: onlinePayment,
         cod_payment_enabled: codPayment,
         card_payment_enabled: cardPayment,

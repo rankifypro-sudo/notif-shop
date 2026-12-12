@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Heart, Star, ShoppingCart, Eye, ArrowLeft, Check } from 'lucide-react';
+import { Heart, Star, ShoppingCart, Eye, ArrowLeft, Check, Share2 } from 'lucide-react';
 import { Product, formatPrice } from '@/data';
 import { addToCart } from '@/lib/cart';
 import { getFavoriteIds, toggleFavorite, subscribeFavorites, favoriteIdsCached } from '@/lib/favorites';
@@ -18,6 +18,11 @@ export default function ProductCard({ product }: ProductCardProps) {
   const [isFav, setIsFav] = useState(() => favoriteIdsCached()?.has(product.id) ?? false);
   const [favBusy, setFavBusy] = useState(false);
   const [added, setAdded] = useState(false);
+  const [shared, setShared] = useState(false);
+  /* گارد درگ: اگر اشاره (ماوس/لمس) بیش از ۱۰ پیکسل جابه‌جا شده باشد، کلیک بعد از رها کردن
+     بلعیده می‌شود تا درگِ کاروسل به‌اشتباه صفحهٔ محصول را باز نکند */
+  const pointerDown = useRef<{ x: number; y: number } | null>(null);
+  const draggedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -42,10 +47,61 @@ export default function ProductCard({ product }: ProductCardProps) {
     addToCart({ id: product.id, slug: product.slug, categorySlug: product.categorySlug, brand: product.brand, name: product.name, price: product.price, image: product.image });
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1500);
+    /* کشوی سبد خرید (در هدر) را باز کن تا نتیجه را ببینند */
+    window.dispatchEvent(new Event('notif-cart-drawer:open'));
+  };
+
+  const onShare = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const url = `${window.location.origin}${detailHref}`;
+    const text = `${product.name} — «فروشگاه نوتیف»`;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        await navigator.share({ title: product.name, text, url });
+        return;
+      }
+      throw new Error('no-share-api');
+    } catch (err) {
+      /* کاربر لغو کرد → کاری نکن؛ در غیر این صورت کپی در کلیپ‌برد */
+      if (err && (err as Error).name === 'AbortError') return;
+      try {
+        await navigator.clipboard.writeText(`${text}\n${url}`);
+        setShared(true);
+        window.setTimeout(() => setShared(false), 1800);
+      } catch { /* کلیپ‌برد در دسترس نیست */ }
+    }
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    pointerDown.current = { x: e.clientX, y: e.clientY };
+    draggedRef.current = false;
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (!pointerDown.current) return;
+    const dx = e.clientX - pointerDown.current.x;
+    const dy = e.clientY - pointerDown.current.y;
+    if (Math.hypot(dx, dy) > 10) draggedRef.current = true;
+  };
+  const onPointerUpOrCancel = () => { pointerDown.current = null; };
+  /* کلیک پس از درگ را قبل از رسیدن به لینک/دکمه‌ها بلع کن */
+  const onClickCapture = (e: React.SyntheticEvent) => {
+    if (draggedRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      draggedRef.current = false;
+    }
   };
 
   return (
-    <div className="product-card relative bg-white/95 rounded-[22px] overflow-hidden border border-white/80 ring-1 ring-gray-100/70 group shadow-[0_6px_22px_rgba(15,23,42,0.05)]">
+    <div
+      className="product-card relative bg-white/95 rounded-[22px] overflow-hidden border border-white/80 ring-1 ring-gray-100/70 group shadow-[0_6px_22px_rgba(15,23,42,0.05)]"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUpOrCancel}
+      onPointerCancel={onPointerUpOrCancel}
+      onClickCapture={onClickCapture}
+    >
 
       {/* لینک کشیده — کل سطح کارت (از جمله کارت‌های قبل و بعد در کاروسل) صفحهٔ محصول را باز می‌کند؛
           دکمه‌های اکشن (علاقه‌مندی/افزودن سریع) روی آن قرار می‌گیرند (z-10) */}
@@ -92,8 +148,8 @@ export default function ProductCard({ product }: ProductCardProps) {
           </div>
         )}
 
-        {/* Hover Action Buttons — right side vertical stack */}
-        <div className="absolute top-14 left-3 z-10 flex flex-col gap-2 opacity-0 group-hover:opacity-100 translate-x-4 group-hover:translate-x-0 transition-all duration-500">
+        {/* اکشن‌ها — در موبایل همیشه دیده می‌شوند؛ در دسکتاپ با هاور */}
+        <div className="absolute top-14 left-3 z-10 flex flex-col gap-2 transition-all duration-500 opacity-100 translate-x-0 lg:opacity-0 lg:translate-x-4 lg:group-hover:opacity-100 lg:group-hover:translate-x-0">
           <button
             onClick={onToggleFavorite}
             aria-label={isFav ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}
@@ -101,6 +157,15 @@ export default function ProductCard({ product }: ProductCardProps) {
             className="w-9 h-9 bg-white/95 hover:bg-red-50 rounded-xl flex items-center justify-center transition-all shadow-lg shadow-black/10 hover:scale-110 backdrop-blur-sm border border-white/50"
           >
             <Heart size={15} className={isFav ? 'text-red-500 fill-red-500' : 'text-gray-500 hover:text-red-500 transition-colors'} />
+          </button>
+          <button
+            onClick={onShare}
+            aria-label="اشتراک‌گذاری محصول"
+            className="w-9 h-9 bg-white/95 hover:bg-sky-50 rounded-xl flex items-center justify-center transition-all shadow-lg shadow-black/10 hover:scale-110 backdrop-blur-sm border border-white/50"
+          >
+            {shared
+              ? <Check size={15} className="text-emerald-600" />
+              : <Share2 size={15} className="text-gray-500 hover:text-sky-600 transition-colors" />}
           </button>
           <Link
             href={detailHref}
