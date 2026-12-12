@@ -1,88 +1,103 @@
 import type { MetadataRoute } from 'next';
 
+/**
+ * نقشهٔ سایت — کاملاً داینامیک:
+ * هر محصول/مقاله/دسته‌ای که الان در دیتابیس است (و در آینده اضافه می‌شود)
+ * از /api/v1/seo/sitemap-data خوانده و خودکار وارد می‌شود — بدون نیاز به تغییر کد.
+ * علاوه بر آن: مسیرهای ثابتی که وجود دارند + مسیرهای اضافه‌ای که ادمین در
+ * «سئو تکنیکال» ثبت کرده + (در آینده) هر نوع محتوای جدید همین‌طور خودکار می‌آید.
+ */
 const API = process.env.API_INTERNAL_URL ?? 'http://localhost:8000';
 const SITE = 'https://notif-shop.ir';
 
-async function fetchProducts(): Promise<{ slug: string; updated_at?: string }[]> {
+// مسیرهای ایستا که همیشه در نقشه هستند (صفحات استاتیک فرانت)
+const STATIC_ROUTES: Array<{ path: string; changeFrequency: MetadataRoute.Sitemap[number]['changeFrequency']; priority: number }> = [
+  { path: '', changeFrequency: 'daily', priority: 1 },
+  { path: '/products', changeFrequency: 'daily', priority: 0.9 },
+  { path: '/blog', changeFrequency: 'daily', priority: 0.7 },
+  { path: '/about', changeFrequency: 'monthly', priority: 0.5 },
+  { path: '/contact', changeFrequency: 'monthly', priority: 0.5 },
+];
+
+interface SitemapData {
+  products?: Array<{ slug: string; lastmod?: string | null }>;
+  posts?: Array<{ slug: string; lastmod?: string | null }>;
+  categories?: Array<{ slug: string }>;
+}
+
+interface PublicSeo {
+  sitemap_extra?: string[];
+}
+
+// داده‌های حجیم (محصولات/مقالات) ساعتی کش می‌شوند؛
+// مسیرهای اضافه‌ای که ادمین ثبت می‌کند همیشه تازه هستند
+async function fetchJson<T>(path: string, revalidate = 3600): Promise<T | null> {
   try {
-    const r = await fetch(`${API}/api/v1/products?limit=1000`, { next: { revalidate: 3600 } });
-    if (!r.ok) return [];
-    const data = await r.json();
-    const items: unknown[] = Array.isArray(data) ? data : (data.items ?? data.results ?? []);
-    return items
-      .map((p) => {
-        const o = p as Record<string, unknown>;
-        return { slug: String(o.slug ?? ''), updated_at: o.updated_at ? String(o.updated_at) : undefined };
-      })
-      .filter((p) => p.slug);
+    const r = await fetch(`${API}/api/v1${path}`, { next: { revalidate } });
+    if (!r.ok) return null;
+    return (await r.json()) as T;
   } catch {
-    return [];
+    return null;
   }
 }
 
-async function fetchPosts(): Promise<{ slug: string; updated_at?: string }[]> {
-  try {
-    const r = await fetch(`${API}/api/v1/blog/posts?limit=1000`, { next: { revalidate: 3600 } });
-    if (!r.ok) return [];
-    const data = await r.json();
-    const items: unknown[] = Array.isArray(data) ? data : (data.items ?? data.results ?? []);
-    return items
-      .map((p) => {
-        const o = p as Record<string, unknown>;
-        return { slug: String(o.slug ?? ''), updated_at: (o.updated_at ?? o.created_at) ? String(o.updated_at ?? o.created_at) : undefined };
-      })
-      .filter((p) => p.slug);
-  } catch {
-    return [];
-  }
-}
-
-async function fetchCategories(): Promise<{ slug: string }[]> {
-  try {
-    const r = await fetch(`${API}/api/v1/categories`, { next: { revalidate: 3600 } });
-    if (!r.ok) return [];
-    const data = await r.json();
-    const items: unknown[] = Array.isArray(data) ? data : (data.items ?? data.results ?? []);
-    return items
-      .map((c) => ({ slug: String((c as Record<string, unknown>).slug ?? '') }))
-      .filter((c) => c.slug);
-  } catch {
-    return [];
-  }
+function toDate(value: string | null | undefined, fallback: Date): Date {
+  if (!value) return fallback;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? fallback : d;
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
-  const staticRoutes: MetadataRoute.Sitemap = [
-    { url: `${SITE}/`, lastModified: now, changeFrequency: 'daily', priority: 1 },
-    { url: `${SITE}/products`, lastModified: now, changeFrequency: 'daily', priority: 0.9 },
-    { url: `${SITE}/blog`, lastModified: now, changeFrequency: 'weekly', priority: 0.7 },
-    { url: `${SITE}/about`, lastModified: now, changeFrequency: 'monthly', priority: 0.5 },
-    { url: `${SITE}/contact`, lastModified: now, changeFrequency: 'monthly', priority: 0.5 },
-  ];
+  const [data, pub] = await Promise.all([
+    fetchJson<SitemapData>('/seo/sitemap-data'),
+    fetchJson<PublicSeo>('/seo/public', 60),
+  ]);
 
-  const [products, posts, categories] = await Promise.all([fetchProducts(), fetchPosts(), fetchCategories()]);
-
-  const categoryRoutes: MetadataRoute.Sitemap = categories.map((c) => ({
-    url: `${SITE}/category/${c.slug}`,
+  const entries: MetadataRoute.Sitemap = STATIC_ROUTES.map(({ path, changeFrequency, priority }) => ({
+    url: `${SITE}${path}`,
     lastModified: now,
-    changeFrequency: 'daily',
-    priority: 0.85,
+    changeFrequency,
+    priority,
   }));
 
-  const productRoutes: MetadataRoute.Sitemap = products.map((p) => ({
-    url: `${SITE}/products/${p.slug}`,
-    lastModified: p.updated_at ? new Date(p.updated_at) : now,
-    changeFrequency: 'weekly',
-    priority: 0.8,
-  }));
+  if (data) {
+    for (const p of data.products ?? []) {
+      entries.push({
+        url: `${SITE}/products/${p.slug}`,
+        lastModified: toDate(p.lastmod, now),
+        changeFrequency: 'weekly',
+        priority: 0.8,
+      });
+    }
+    for (const c of data.categories ?? []) {
+      entries.push({
+        url: `${SITE}/category/${c.slug}`,
+        lastModified: now,
+        changeFrequency: 'daily',
+        priority: 0.85,
+      });
+    }
+    for (const p of data.posts ?? []) {
+      entries.push({
+        url: `${SITE}/blog/${p.slug}`,
+        lastModified: toDate(p.lastmod, now),
+        changeFrequency: 'monthly',
+        priority: 0.6,
+      });
+    }
+  }
 
-  const postRoutes: MetadataRoute.Sitemap = posts.map((p) => ({
-    url: `${SITE}/blog/${p.slug}`,
-    lastModified: p.updated_at ? new Date(p.updated_at) : now,
-    changeFrequency: 'monthly',
-    priority: 0.6,
-  }));
+  // مسیرهای اضافه‌ای که ادمین در پنل «سئو تکنیکال» ثبت کرده
+  const seen = new Set(entries.map((e) => e.url));
+  for (const raw of pub?.sitemap_extra ?? []) {
+    const path = String(raw).trim();
+    if (!path.startsWith('/')) continue;
+    const url = `${SITE}${path}`;
+    if (seen.has(url)) continue;
+    seen.add(url);
+    entries.push({ url, lastModified: now, changeFrequency: 'weekly', priority: 0.5 });
+  }
 
-  return [...staticRoutes, ...categoryRoutes, ...productRoutes, ...postRoutes];
+  return entries;
 }

@@ -7,6 +7,7 @@
 import json
 import os
 import socket
+import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -36,13 +37,22 @@ def _env_list(key: str, default):
 
 
 # ─── عمومی ───
+# هنگام اجرای تست‌ها (pytest/manage.py test)‌تروتل‌ها خاموش می‌شوند تا تست‌ها قابل تکرار بمانند
+_IS_TESTING = any("pytest" in arg or arg == "test" for arg in sys.argv)
+
 PROJECT_NAME = "Notif Shop API"
 VERSION = "3.0.0"
 API_V1_PREFIX = "/api/v1"
 
-SECRET_KEY = _env("SECRET_KEY", "change-this-secret-key-in-production")
+_DEFAULT_SECRET = "change-this-secret-key-in-production"
+SECRET_KEY = _env("SECRET_KEY", _DEFAULT_SECRET)
 DEBUG = _env("DEBUG", "false").lower() in ("1", "true", "yes", "on")
-ALLOWED_HOSTS = _env_list("ALLOWED_HOSTS", ["*"])
+if not DEBUG and SECRET_KEY == _DEFAULT_SECRET and not _IS_TESTING:
+    from django.core.exceptions import ImproperlyConfigured
+    raise ImproperlyConfigured(
+        "SECRET_KEY پیش‌فرض در production قابل قبول نیست؛ در .env یک کلید تصادفی بلند تنظیم کنید."
+    )
+ALLOWED_HOSTS = _env_list("ALLOWED_HOSTS", ["localhost", "127.0.0.1"])
 
 # ─── زمان/زبان ───
 LANGUAGE_CODE = "fa-ir"
@@ -138,13 +148,32 @@ INSTALLED_APPS = [
 ]
 
 # ─── CORS ───
-CORS_ORIGINS = _env_list("CORS_ORIGINS", ["*"])
+CORS_ORIGINS = _env_list("CORS_ORIGINS", ["http://localhost:3000", "http://127.0.0.1:3000"])
 CORS_ALLOW_ALL_ORIGINS = CORS_ORIGINS == ["*"]
 if not CORS_ALLOW_ALL_ORIGINS:
     CORS_ALLOWED_ORIGINS = CORS_ORIGINS
 CORS_ALLOW_CREDENTIALS = not CORS_ALLOW_ALL_ORIGINS  # «*» با credentials مجاز نیست
 CORS_ALLOW_METHODS = ["*"]
 CORS_ALLOW_HEADERS = ["*"]
+
+# ─── هدرهای امنیتی ───
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+# در production با HTTPS روشن کنید (через env):
+SECURE_SSL_REDIRECT = _env("SECURE_SSL_REDIRECT", "false").lower() in ("1", "true", "yes", "on")
+SECURE_HSTS_SECONDS = int(_env("SECURE_HSTS_SECONDS", "0"))
+if SECURE_HSTS_SECONDS > 0:
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+SESSION_COOKIE_SECURE = _env("SESSION_COOKIE_SECURE", "false").lower() in ("1", "true", "yes", "on")
+CSRF_COOKIE_SECURE = _env("CSRF_COOKIE_SECURE", "false").lower() in ("1", "true", "yes", "on")
+CSRF_TRUSTED_ORIGINS = _env_list("CSRF_TRUSTED_ORIGINS", [])
+SESSION_COOKIE_HTTPONLY = True
+CSRF_COOKIE_HTTPONLY = True
+# پشت پروکسی TLS (nginx/traefik) که terminate می‌کند:
+if _env("SECURE_PROXY_SSL_HEADER", "false").lower() in ("1", "true", "yes", "on"):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # ─── DRF ───
 REST_FRAMEWORK = {
@@ -154,7 +183,26 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "apps.common.exception.api_exception_handler",
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "UNAUTHENTICATED_USER": None,  # کاربر ناشناس None باشد تا چک مجوزها ساده بماند
+    # پشت پروکسی‌های قابل اعتماد — rightmost N ورودی X-Forwarded-For قابل اتکاست و
+    # کلاینت نمی‌تواند آن را جعل کند (بدون این تنظیم، تروتل با X-Forwarded-For دور زده می‌شود)
+    "NUM_PROXIES": int(_env("NUM_PROXIES", "1")),
+    "DEFAULT_THROTTLE_RATES": {
+        "auth_login": "5/min",        # حدس رمز — brute force
+        "otp_send": "5/min",          # ارسال کد
+        "otp_verify": "10/min",       # تأیید کد (ثبت‌نام/ورود)
+        "order_create": "10/min",     # ثبت سفارش عمومی
+        "discount_validate": "10/min",  # حدس کد تخفیف
+        "seo_analyze": "30/min",      # پیش‌نمایش زندهٔ امتیاز سئو
+        "reviews": "30/min",          # ثبت/خواندن نظر
+        "likes": "60/min",            # لایک محصول
+        "tracking": "240/min",        # بازدید/ماندگاری — هر ناوبری دو درخواست
+        "banner_stats": "120/min",    # کلیک/نمایش بنر
+    },
 }
+if _IS_TESTING:
+    # تست‌ها نباید با ۴۲۹ قرمز شوند — تروتیل فقط در اجرای واقعی فعال است
+    REST_FRAMEWORK["DEFAULT_THROTTLE_CLASSES"] = []
+    REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {k: "100000/min" for k in REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]}
 
 # ─── آپلود فایل‌ها ───
 MEDIA_ROOT = BASE_DIR / "uploads"

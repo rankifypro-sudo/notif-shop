@@ -9,6 +9,7 @@ export interface Product {
   originalPrice?: number;
   rating: number;
   reviews: number;
+  likes?: number;
   image: string;
   badge?: string;
   discount?: number;
@@ -258,6 +259,7 @@ export interface BlogPost {
   category: string;
   readTime: string;
   content: string;
+  views?: number;
 }
 
 export interface FAQ {

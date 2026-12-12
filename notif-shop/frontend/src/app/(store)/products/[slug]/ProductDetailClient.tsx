@@ -10,6 +10,7 @@ import {
 import { products as fallbackProducts, formatPrice, type Product } from '@/data';
 import { api, mapApiProduct, type ApiProduct } from '@/lib/api';
 import Breadcrumb from '@/components/Breadcrumb';
+import ProductReviews from '@/components/ProductReviews';
 import ProductCarousel from '@/components/ProductCarousel';
 import { addToCart } from '@/lib/cart';
 import { getFavoriteIds, toggleFavorite, subscribeFavorites, favoriteIdsCached } from '@/lib/favorites';
@@ -508,6 +509,9 @@ export default function ProductDetailPage({ initialProduct = null }: { initialPr
             </div>
           )}
         </div>
+
+        {/* نظرات کاربران */}
+        {product?.id != null && <ProductReviews productId={product.id} initialCount={product.reviews_count ?? 0} />}
 
         {/* محصولات مشابه — زیر جزئیات */}
         {similarProducts.length > 0 && (

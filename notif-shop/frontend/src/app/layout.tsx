@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import ScrollToTop from '@/components/ScrollToTop';
+import { jsonLdScript } from '@/lib/jsonLd';
+import AdminSchemas from '@/components/AdminSchemas';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -89,18 +91,22 @@ const websiteJsonLd = {
   },
 };
 
+// اسکیماهای ادمین‌سازِ «سئو تکنیکال» هر ۵ دقیقه تازه می‌شوند
+export const revalidate = 300;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fa" dir="rtl">
       <body>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdScript(localBusinessJsonLd) }}
         />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdScript(websiteJsonLd) }}
         />
+        <AdminSchemas location="website" />
         <ScrollToTop />
         {children}
       </body>

@@ -1,6 +1,6 @@
 """API پروموشن‌ها — لیست فقط برای ادمین؛ CRUD برای ادمین."""
 from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
@@ -80,8 +80,12 @@ def toggle_discount_code(request, code_id: int):
     return Response(DiscountCodeSerializer(services.toggle_discount_code(code_id)).data)
 
 
+from apps.common.throttling import DiscountValidateRateThrottle
+
+
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes([DiscountValidateRateThrottle])
 def discount_validate(request):
     """اعتبارسنجی کد تخفیف نسبت به مبلغ سبد (عمومی)."""
     serializer = DiscountValidateSerializer(data=request.data)

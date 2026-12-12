@@ -6,8 +6,8 @@ import {
   ResponsiveContainer, PieChart, Pie, Cell,
 } from 'recharts';
 import { useEffect, useState } from 'react';
-import { TrendingUp, TrendingDown, Package, ArrowLeft } from 'lucide-react';
-import { salesData, categoryData, recentOrders, topProducts, stats, formatPrice } from '@/dashboard/dashboardData';
+import { Package, ArrowLeft } from 'lucide-react';
+import { formatPrice } from '@/dashboard/dashboardData';
 import { api, mapApiOrder, type DemoOrder } from '@/lib/api';
 
 const faNum = (n: number) => new Intl.NumberFormat('fa-IR').format(n);
@@ -40,35 +40,42 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 };
 
 export default function Overview() {
-  // کارت‌های آمار از بک‌اند خوانده می‌شوند؛ در صورت خطا داده‌ی پیش‌فرض نمایش می‌یابد
-  const [statCards, setStatCards] = useState(stats);
-  const [salesChart, setSalesChart] = useState(salesData);
-  const [catChart, setCatChart] = useState(categoryData);
-  const [ordersRows, setOrdersRows] = useState<DemoOrder[]>(recentOrders as unknown as DemoOrder[]);
-  const [topRows, setTopRows] = useState(topProducts);
+  // تمام اعداد از بک‌اند خوانده می‌شوند — هیچ داده‌ی نمونه‌ای پیش‌فرض نمایش داده نمی‌شود
+  const [statCards, setStatCards] = useState([
+    { label: 'فروش امروز', value: '—', unit: 'تومان', icon: '💰', color: 'teal' },
+    { label: 'سفارشات جدید', value: '—', unit: 'سفارش', icon: '📦', color: 'blue' },
+    { label: 'بازدیدکنندگان (امروز)', value: '—', unit: 'نفر', icon: '👁️', color: 'purple' },
+    { label: 'مشتریان', value: '—', unit: 'نفر', icon: '👤', color: 'orange' },
+  ]);
+  const [salesChart, setSalesChart] = useState<Array<{ month: string; sales: number; orders: number }>>([]);
+  const [catChart, setCatChart] = useState<Array<{ name: string; value: number; color: string; amount: number }>>([]);
+  const [ordersRows, setOrdersRows] = useState<DemoOrder[]>([]);
+  const [topRows, setTopRows] = useState<Array<{ name: string; sales: number; revenue: number; img: string | null }>>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const CATEGORY_COLORS = ['#008B72', '#33af9f', '#FBBF24', '#f97316', '#8b5cf6', '#94a3b8', '#0ea5e9', '#e879f9'];
 
   useEffect(() => {
     api.getDashboardStats()
       .then((s) => setStatCards([
-        { label: 'فروش امروز', value: faNum(s.total_sales_today), unit: 'تومان', change: 14.2, icon: '💰', color: 'teal' },
-        { label: 'سفارشات جدید', value: faNum(s.new_orders_today), unit: 'سفارش', change: 7.8, icon: '📦', color: 'blue' },
-        { label: 'بازدیدکنندگان', value: faNum(s.total_visitors), unit: 'نفر', change: -2.1, icon: '👁️', color: 'purple' },
-        { label: 'مشتریان جدید', value: faNum(s.new_customers), unit: 'نفر', change: 11.5, icon: '👤', color: 'orange' },
+        { label: 'فروش امروز', value: faNum(s.total_sales_today), unit: 'تومان', icon: '💰', color: 'teal' },
+        { label: 'سفارشات جدید', value: faNum(s.new_orders_today), unit: 'سفارش', icon: '📦', color: 'blue' },
+        { label: 'بازدیدکنندگان (امروز)', value: faNum(s.total_visitors), unit: 'نفر', icon: '👁️', color: 'purple' },
+        { label: 'مشتریان', value: faNum(s.new_customers), unit: 'نفر', icon: '👤', color: 'orange' },
       ]))
-      .catch((err) => console.warn('اتصال به API برقرار نشد؛ نمایش آمار محلی.', err));
+      .catch((err) => {
+        console.warn('اتصال به API برقرار نشد.', err);
+        setLoadError('دریافت آمار از سرور ناموفق بود — لطفاً اتصال بک‌اند را بررسی کنید.');
+      });
 
     api.getSalesChart()
-      .then(data => setSalesChart(data.map(d => ({ month: d.month, sales: d.sales, orders: d.orders, visitors: 0 }))))
+      .then(data => setSalesChart(data.map(d => ({ month: d.month, sales: d.sales, orders: d.orders }))))
       .catch(() => {});
 
     api.getCategorySales()
       .then(data => {
-        const filtered = data.filter(d => d.value > 0);
-        if (filtered.length) {
-          setCatChart(filtered.map((d, i) => ({ name: d.name, value: d.value, color: CATEGORY_COLORS[i % CATEGORY_COLORS.length], amount: d.amount })));
-        }
+        const filtered = data.filter(d => d.amount > 0);
+        setCatChart(filtered.map((d, i) => ({ name: d.name, value: d.value, color: CATEGORY_COLORS[i % CATEGORY_COLORS.length], amount: d.amount })));
       })
       .catch(() => {});
 
@@ -77,20 +84,18 @@ export default function Overview() {
       .catch(() => {});
 
     api.getTopProducts()
-      .then(data => {
-        if (data.length) {
-          setTopRows(data.map(d => ({
-            name: d.name, sales: d.sales, revenue: d.revenue, trend: 0,
-            img: d.image ?? '/images/hero-mobile.jpg',
-          })));
-        }
-      })
+      .then(data => setTopRows(data.map(d => ({
+        name: d.name, sales: d.sales, revenue: d.revenue, img: d.image ?? null,
+      }))))
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
     <div className="p-5 sm:p-6 space-y-6">
+      {loadError && (
+        <p className="text-xs font-bold text-red-600 bg-red-50 border border-red-100 rounded-xl px-4 py-2.5">{loadError}</p>
+      )}
       {/* Stats grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {statCards.map((stat, i) => (
@@ -99,12 +104,7 @@ export default function Overview() {
               <div className={`w-11 h-11 bg-gradient-to-br ${colorMap[stat.color]} rounded-xl flex items-center justify-center text-xl shadow-lg`}>
                 {stat.icon}
               </div>
-              <div className={`flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-full ${
-                stat.change > 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-500'
-              }`}>
-                {stat.change > 0 ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
-                {Math.abs(stat.change)}٪
-              </div>
+
             </div>
             <p className="text-xs text-gray-400 mb-1">{stat.label}</p>
             <p className="text-xl font-black text-gray-800 leading-none">{stat.value}</p>
@@ -126,6 +126,11 @@ export default function Overview() {
               ۱۲ ماه گذشته
             </span>
           </div>
+          {salesChart.length === 0 ? (
+            <div className="h-[260px] flex items-center justify-center text-center text-xs text-gray-400 leading-7 px-6">
+              هنوز داده‌ی فروشی ثبت نشده —<br />با ثبت اولین سفارش‌ها، نمودار واقعی اینجا نمایش داده می‌شود.
+            </div>
+          ) : (
           <ResponsiveContainer width="100%" height={260}>
             <AreaChart data={salesChart}>
               <defs>
@@ -145,6 +150,7 @@ export default function Overview() {
               <Area type="monotone" dataKey="sales" stroke="#008B72" strokeWidth={2.5} fill="url(#salesGrad)" dot={false} activeDot={{ r: 5, fill: '#008B72' }} />
             </AreaChart>
           </ResponsiveContainer>
+          )}
         </div>
 
         {/* Category Pie */}
@@ -153,6 +159,11 @@ export default function Overview() {
             <h3 className="font-black text-gray-800">فروش بر اساس دسته‌بندی</h3>
             <p className="text-xs text-gray-400 mt-0.5">این ماه</p>
           </div>
+          {catChart.length === 0 ? (
+            <div className="h-[180px] flex items-center justify-center text-center text-xs text-gray-400 leading-7 px-4">
+              هنوز سفارشی ثبت نشده —<br />سهم واقعی دسته‌ها پس از اولین سفارش‌ها نمایش داده می‌شود.
+            </div>
+          ) : (
           <ResponsiveContainer width="100%" height={180}>
             <PieChart>
               <Pie data={catChart} cx="50%" cy="50%" innerRadius={50} outerRadius={80} paddingAngle={3} dataKey="value">
@@ -163,6 +174,7 @@ export default function Overview() {
               <Tooltip formatter={(v: any) => `${v}٪`} />
             </PieChart>
           </ResponsiveContainer>
+          )}
           <div className="space-y-2 mt-2">
             {catChart.map((cat, i) => (
               <div key={i} className="flex items-center justify-between text-xs">
@@ -201,6 +213,9 @@ export default function Overview() {
                 </tr>
               </thead>
               <tbody>
+                {ordersRows.length === 0 && (
+                  <tr><td colSpan={4} className="px-5 py-10 text-center text-xs text-gray-400">هنوز سفارشی ثبت نشده است.</td></tr>
+                )}
                 {ordersRows.map((order) => (
                   <tr key={order.id} className="border-t border-gray-50 hover:bg-gray-50/50 transition-colors">
                     <td className="px-5 py-3">
@@ -219,8 +234,8 @@ export default function Overview() {
                       <span className="text-sm font-bold text-teal-700">{formatPrice(order.amount)}</span>
                     </td>
                     <td className="px-3 py-3">
-                      <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${statusConfig[order.status].cls}`}>
-                        {statusConfig[order.status].label}
+                      <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${(statusConfig[order.status] ?? statusConfig.pending).cls}`}>
+                        {(statusConfig[order.status] ?? statusConfig.pending).label}
                       </span>
                     </td>
                   </tr>
@@ -237,17 +252,18 @@ export default function Overview() {
             <Package size={18} className="text-gray-300" />
           </div>
           <div className="p-3 space-y-2">
+            {topRows.length === 0 && (
+              <p className="text-xs text-gray-400 text-center py-8 leading-7">هنوز سفارشی ثبت نشده —<br />بعد از اولین سفارش‌ها اینجا واقعی می‌شود.</p>
+            )}
             {topRows.map((p, i) => (
               <div key={i} className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-gray-50 transition-colors group">
-                <span className="text-sm font-black text-gray-300 w-5 shrink-0">{i + 1}</span>
-                <img src={p.img} alt={p.name} className="w-10 h-10 rounded-xl object-cover shrink-0" />
+                <span className="text-sm font-black text-gray-300 w-5 shrink-0 tabular-nums">{i + 1}</span>
+                {p.img
+                  ? <img src={p.img} alt={p.name} className="w-10 h-10 rounded-xl object-cover shrink-0" />
+                  : <span className="w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center shrink-0"><Package size={16} className="text-gray-300" /></span>}
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-bold text-gray-700 truncate">{p.name}</p>
-                  <p className="text-[11px] text-gray-400">{p.sales} فروش</p>
-                </div>
-                <div className={`flex items-center gap-0.5 text-[11px] font-bold ${p.trend > 0 ? 'text-emerald-500' : 'text-red-400'}`}>
-                  {p.trend > 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
-                  {Math.abs(p.trend)}٪
+                  <p className="text-[11px] text-gray-400 tabular-nums">{faNum(p.sales)} فروش · {formatPrice(p.revenue)} تومان</p>
                 </div>
               </div>
             ))}

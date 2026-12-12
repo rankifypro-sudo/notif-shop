@@ -19,7 +19,7 @@ export default function BlogManagePage() {
 
   // بارگذاری نوشته‌ها از بک‌اند؛ اگر API در دسترس نباشد همان استور محلی باقی می‌ماند
   useEffect(() => {
-    api.getBlogPosts(false)
+    api.getAdminBlogPosts()
       .then((rows) => {
         if (!rows.length) return;
         setBlogStore(rows.map((r: any) => ({

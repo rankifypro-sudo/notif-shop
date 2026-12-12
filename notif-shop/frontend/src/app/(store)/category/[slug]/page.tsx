@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ApiCategory } from '@/lib/api';
 import CategoryClient from './CategoryClient';
+import { jsonLdScript } from '@/lib/jsonLd';
+import AdminSchemas from '@/components/AdminSchemas';
 
 const API = process.env.API_INTERNAL_URL ?? 'http://localhost:8000';
 const SITE = 'https://notif-shop.ir';
@@ -91,8 +93,9 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   return (
     <>
       {jsonLd.map((obj, i) => (
-        <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(obj) }} />
+        <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(obj) }} />
       ))}
+      <AdminSchemas location="category" />
       <CategoryClient slug={slug} name={name} description={c.meta_description ?? null} />
     </>
   );

@@ -37,6 +37,7 @@ urlpatterns = [
     path(f"{API_PREFIX}blog/", include("apps.blog.urls")),
     path(f"{API_PREFIX}crm/", include("apps.crm.urls")),
     path(f"{API_PREFIX}dashboard/", include("apps.dashboard.urls")),
+    path(f"{API_PREFIX}analytics/", include("apps.dashboard.analytics_urls")),
     path(f"{API_PREFIX}seo/", include("apps.seo.urls")),
     path(f"{API_PREFIX}notifbot/", include("apps.notifbot.urls")),
 

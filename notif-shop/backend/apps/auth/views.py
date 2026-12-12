@@ -1,5 +1,5 @@
 """API احراز هویت: لاگین و اطلاعات کاربر جاری — همهٔ خروجی‌ها هم‌شکل نسخهٔ قبلی‌اند."""
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
 
 import secrets
@@ -17,12 +17,16 @@ from apps.auth.serializers import (
     VerifyOtpSerializer,
 )
 from apps.common.permissions import IsActiveUser
+from apps.common.throttling import (
+    LoginRateThrottle, OtpSendRateThrottle, OtpVerifyRateThrottle,
+)
 from apps.common.exceptions import BusinessRuleError
 from apps.users.models import User
 
 
 @api_view(["POST"])
 @permission_classes([])  # عمومی — خود لاگین است
+@throttle_classes([LoginRateThrottle])
 def login(request):
     """ورود (ادمین/پرسنل) → {access_token, token_type, user{...}}."""
     serializer = LoginSerializer(data=request.data)
@@ -34,8 +38,9 @@ def login(request):
         user = User.objects.get(email=email)
     except User.DoesNotExist:
         user = None
-    if user is None or not services.verify_password(password, user.hashed_password):
-        # پیام یکسان برای ایمیل/رمز اشتباه → جلوگیری از user enumeration
+    hashed = user.hashed_password if user is not None else None
+    if not services.verify_password(password, hashed):
+        # پیام یکسان + مقایسهٔ زمانی یکنواخت → جلوگیری از user enumeration
         raise BusinessRuleError("ایمیل یا رمز عبور اشتباه است", 401)
     if not user.is_active:
         raise BusinessRuleError("حساب شما غیرفعال شده است", 403)
@@ -57,6 +62,7 @@ def me(request):
 
 @api_view(["POST"])
 @permission_classes([])  # عمومی — ارسال کد تایید
+@throttle_classes([OtpSendRateThrottle])
 def request_otp_code(request):
     """درخواست کد تایید موبایل برای ثبت‌نام/ورود مشتری."""
     serializer = RequestOtpSerializer(data=request.data)
@@ -67,6 +73,7 @@ def request_otp_code(request):
 
 @api_view(["POST"])
 @permission_classes([])  # عمومی — ثبت‌نام مشتری با کد تایید
+@throttle_classes([OtpVerifyRateThrottle])
 @transaction.atomic
 def register(request):
     """ثبت‌نام مشتری: نام/نام‌خانوادگی/شماره تماس + کد تایید → کاربر + JWT."""
@@ -106,6 +113,7 @@ def register(request):
 
 @api_view(["POST"])
 @permission_classes([])  # عمومی — ورود مشتری با کد تایید
+@throttle_classes([OtpVerifyRateThrottle])
 def login_otp(request):
     """ورود مشتری با شماره موبایل + کد تایید (بدون رمز)."""
     serializer = VerifyOtpSerializer(data=request.data)

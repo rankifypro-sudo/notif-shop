@@ -327,11 +327,20 @@ def admin_settings() -> dict:
 def save_settings(payload: dict) -> dict:
     """فقط کلیدهای WRITABLE_KEYS ذخیره می‌شوند."""
     from apps.common.models import SiteSetting
+    from apps.common.exceptions import BusinessRuleError
 
     saved = []
-    for key, value in payload.items():
-        if key not in WRITABLE_KEYS:
-            continue
-        SiteSetting.objects.update_or_create(key=key, defaults={"value": value})
-        saved.append(key)
+    try:
+        for key, value in payload.items():
+            if key not in WRITABLE_KEYS:
+                continue
+            SiteSetting.objects.update_or_create(key=key, defaults={"value": value})
+            saved.append(key)
+    except Exception as exc:
+        # رایج‌ترین حالت در اجراهای محلی تازه: مایگریشن common اجرا نشده
+        logger.exception("save_settings failed: %s", exc)
+        raise BusinessRuleError(
+            "ذخیره در دیتابیس ناموفق بود — اگر تازه کلون کرده‌اید، «python manage.py migrate common» را اجرا کنید.",
+            500,
+        )
     return {"saved": saved}

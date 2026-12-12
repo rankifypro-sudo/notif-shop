@@ -3,10 +3,20 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Heart, Star, ShoppingCart, Eye, ArrowLeft, Check, Share2 } from 'lucide-react';
+import { Heart, Star, ShoppingCart, Eye, ArrowLeft, Check, Share2, ThumbsUp, MessageCircle } from 'lucide-react';
 import { Product, formatPrice } from '@/data';
 import { addToCart } from '@/lib/cart';
 import { getFavoriteIds, toggleFavorite, subscribeFavorites, favoriteIdsCached } from '@/lib/favorites';
+import { api } from '@/lib/api';
+import { toFaDigits } from '@/lib/jalali';
+
+const LIKED_KEY = 'notif_liked_products';
+const readLikedSet = (): Set<number> => {
+  try { return new Set(JSON.parse(localStorage.getItem(LIKED_KEY) ?? '[]') as number[]); } catch { return new Set(); }
+};
+const writeLikedSet = (set: Set<number>) => {
+  try { localStorage.setItem(LIKED_KEY, JSON.stringify([...set])); } catch { /* بی‌صدا */ }
+};
 
 interface ProductCardProps {
   product: Product;
@@ -19,10 +29,18 @@ export default function ProductCard({ product }: ProductCardProps) {
   const [favBusy, setFavBusy] = useState(false);
   const [added, setAdded] = useState(false);
   const [shared, setShared] = useState(false);
+  const [likeCount, setLikeCount] = useState<number>(() => product.likes ?? 0);
+  const [liked, setLiked] = useState<boolean>(() => readLikedSet().has(product.id));
+  const [likeBusy, setLikeBusy] = useState(false);
   /* گارد درگ: اگر اشاره (ماوس/لمس) بیش از ۱۰ پیکسل جابه‌جا شده باشد، کلیک بعد از رها کردن
      بلعیده می‌شود تا درگِ کاروسل به‌اشتباه صفحهٔ محصول را باز نکند */
   const pointerDown = useRef<{ x: number; y: number } | null>(null);
   const draggedRef = useRef(false);
+
+  useEffect(() => {
+    setLikeCount(product.likes ?? 0);
+    setLiked(readLikedSet().has(product.id));
+  }, [product.id, product.likes]);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,6 +57,33 @@ export default function ProductCard({ product }: ProductCardProps) {
     const result = await toggleFavorite(product.id);
     setFavBusy(false);
     if (result === 'unauthorized') router.push('/account?next=favorites');
+  };
+
+  const onToggleLike = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (likeBusy) return;
+    setLikeBusy(true);
+    const next = !liked;
+    // خوش‌بینانه: اول صفحه، بعد سرور
+    setLiked(next);
+    setLikeCount((n) => Math.max(0, n + (next ? 1 : -1)));
+    const set = readLikedSet();
+    if (next) set.add(product.id); else set.delete(product.id);
+    writeLikedSet(set);
+    try {
+      const res = next ? await api.likeProduct(product.id) : await api.unlikeProduct(product.id);
+      setLikeCount(res.likes);
+    } catch {
+      // بازگردانی در صورت خطا
+      setLiked(!next);
+      setLikeCount((n) => Math.max(0, n + (next ? -1 : 1)));
+      const rollback = readLikedSet();
+      if (next) rollback.delete(product.id); else rollback.add(product.id);
+      writeLikedSet(rollback);
+    } finally {
+      setLikeBusy(false);
+    }
   };
 
   const onQuickAdd = (e: React.MouseEvent) => {
@@ -158,6 +203,25 @@ export default function ProductCard({ product }: ProductCardProps) {
           >
             <Heart size={15} className={isFav ? 'text-red-500 fill-red-500' : 'text-gray-500 hover:text-red-500 transition-colors'} />
           </button>
+          <button
+            onClick={onToggleLike}
+            aria-label={liked ? 'پسندیده‌اید' : 'پسندیدن محصول'}
+            aria-pressed={liked}
+            title={liked ? 'پسندیده‌اید' : 'پسندیدن محصول'}
+            className="h-9 px-2 min-w-9 bg-white/95 hover:bg-teal-50 rounded-xl flex items-center justify-center gap-1 transition-all shadow-lg shadow-black/10 hover:scale-110 backdrop-blur-sm border border-white/50"
+          >
+            <ThumbsUp size={15} className={liked ? 'text-teal-600 fill-teal-600' : 'text-gray-500 hover:text-teal-600 transition-colors'} />
+            <span className="text-[10px] font-black tabular-nums text-gray-600">{toFaDigits(likeCount)}</span>
+          </button>
+          <Link
+            href={`${detailHref}#comments`}
+            aria-label="دیدن و ثبت نظر"
+            title="نظرات کاربران"
+            className="h-9 px-2 min-w-9 bg-white/95 hover:bg-indigo-50 rounded-xl flex items-center justify-center gap-1 transition-all shadow-lg shadow-black/10 hover:scale-110 backdrop-blur-sm border border-white/50"
+          >
+            <MessageCircle size={15} className="text-gray-500 hover:text-indigo-600 transition-colors" />
+            <span className="text-[10px] font-black tabular-nums text-gray-600">{toFaDigits(product.reviews)}</span>
+          </Link>
           <button
             onClick={onShare}
             aria-label="اشتراک‌گذاری محصول"

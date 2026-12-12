@@ -37,7 +37,12 @@ def get_stats() -> dict:
                                  .exclude(status=OrderStatus.cancelled.value)
                                  .aggregate(s=Sum("total_amount"))["s"] or 0),
         "new_orders_today": Order.objects.filter(created_at__gte=today_start).count(),
-        "total_visitors": 1244,  # placeholder تا اتصال آنالیتیکس واقعی
+        "total_visitors": PageView.objects.filter(
+            created_at__gte=today_start
+        ).values("session_key").distinct().count(),
+        "visitors_30d": PageView.objects.filter(
+            created_at__gte=now - timedelta(days=30)
+        ).values("session_key").distinct().count(),
         "new_customers": Customer.objects.count(),
         "total_products": Product.objects.filter(is_active=True).count(),
         "total_orders": Order.objects.count(),
@@ -240,3 +245,273 @@ def mark_notifications_seen() -> dict:
         defaults={"value": {"ts": now}},
     )
     return {"ok": True, "last_seen": now}
+
+
+# ───────────────────────── آنالیتیکس (بازدید + فروش دانه‌بندی‌شده) ─────────────────────────
+import jdatetime
+import re
+from collections import defaultdict
+from datetime import timedelta
+
+from django.db.models import Avg, Count
+
+from apps.common.exceptions import BusinessRuleError
+from apps.dashboard.models import PageView
+
+_SESSION_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+_FA_WEEKDAYS = ["دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه", "یکشنبه"]  # weekday(): Mon=0
+
+
+def _clean_path(raw: str) -> str:
+    path = (raw or "").strip().split("?")[0].split("#")[0]
+    if not path.startswith("/"):
+        path = "/" + path
+    return path[:300] or "/"
+
+
+def track_pageview(path: str, session: str, referrer: str = "") -> dict:
+    path = _clean_path(path)
+    if path.startswith(("/admin", "/api")):
+        return {"ok": True, "skipped": True}
+    if not _SESSION_RE.match((session or "").strip()):
+        raise BusinessRuleError("شناسهٔ نشست نامعتبر است", 400)
+    PageView.objects.create(path=path, session_key=session.strip(), referrer=(referrer or "")[:300])
+    return {"ok": True}
+
+
+def dwell_pageview(path: str, session: str, ms) -> dict:
+    path = _clean_path(path)
+    if path.startswith(("/admin", "/api")):
+        return {"ok": True, "skipped": True}
+    if not _SESSION_RE.match((session or "").strip()):
+        raise BusinessRuleError("شناسهٔ نشست نامعتبر است", 400)
+    try:
+        ms = int(ms)
+    except (TypeError, ValueError):
+        raise BusinessRuleError("زمان نامعتبر است", 400)
+    ms = max(0, min(ms, 7_200_000))  # حداکثر ۲ ساعت
+    session = session.strip()
+    row = PageView.objects.filter(path=path, session_key=session).order_by("-created_at").first()
+    if row is None:
+        PageView.objects.create(path=path, session_key=session, dwell_ms=ms)
+        return {"ok": True, "created": True}
+    if ms > row.dwell_ms:
+        row.dwell_ms = ms
+        row.save(update_fields=["dwell_ms"])
+    return {"ok": True}
+
+
+def analytics_overview(days: int = 30) -> dict:
+    days = max(1, min(int(days or 30), 365))
+    now = timezone.now()
+    since = now - timedelta(days=days)
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    rows = PageView.objects.filter(created_at__gte=since)
+    visitors = rows.values("session_key").distinct().count()
+    pageviews = rows.count()
+    dwell_avg = int(rows.filter(dwell_ms__gt=0).aggregate(a=Avg("dwell_ms"))["a"] or 0)
+    today_visitors = (
+        PageView.objects.filter(created_at__gte=today_start)
+        .values("session_key").distinct().count()
+    )
+    top = (
+        rows.values("path")
+        .annotate(views=Count("id"), visitors=Count("session_key", distinct=True), avg_ms=Avg("dwell_ms"))
+        .order_by("-views")[:10]
+    )
+    return {
+        "range_days": days,
+        "visitors": visitors,
+        "pageviews": pageviews,
+        "today_visitors": today_visitors,
+        "avg_dwell_ms": dwell_avg,
+        "top_pages": [
+            {
+                "path": r["path"],
+                "views": int(r["views"]),
+                "visitors": int(r["visitors"]),
+                "avg_dwell_ms": int(r["avg_ms"] or 0),
+            }
+            for r in top
+        ],
+    }
+
+
+def _profit_map(range_start):
+    """سود هر سفارش (فروش − هزینهٔ کالا) برای سفارش‌های غیرلغوشدهٔ بازهٔ داده‌شده.
+
+    دو‌مرحله‌ای (بدون JOIN روی محصول) تا کالاهای حذف‌شده هم از دست نروند.
+    """
+    from apps.orders.models import OrderItem
+
+    items = list(
+        OrderItem.objects.exclude(order__status=OrderStatus.cancelled.value)
+        .filter(order__created_at__date__gte=range_start)
+        .values("order_id", "product_id", "price", "quantity")
+    )
+    if not items:
+        return {}
+    pids = {i["product_id"] for i in items if i["product_id"]}
+    costs = {}
+    if pids:
+        for pid, cost in Product.objects.filter(pk__in=pids).values_list("id", "cost_price"):
+            costs[pid] = int(cost or 0)
+    profit = defaultdict(int)
+    for i in items:
+        rev = int(i["price"] or 0) * int(i["quantity"] or 0)
+        cost = costs.get(i["product_id"], 0) * int(i["quantity"] or 0)
+        profit[i["order_id"]] += rev - cost
+    return dict(profit)
+
+
+def sales_series(granularity: str = "month") -> dict:
+    """فروش/سفارش/سود/میانگین سفارش + بازدیدکننده در هر bucket — صفر‌پر‌شدهٔ شمسی/میلادی."""
+    if granularity not in ("day", "week", "month", "year"):
+        raise BusinessRuleError("نوع دانه‌بندی نامعتبر است (day|week|month|year)", 400)
+
+    now = timezone.now()
+    today = now.date()
+    today_j = jdatetime.date.fromgregorian(date=today)
+
+    # ─── ساخت اسلات‌ها از قدیم به جدید ───
+    slots = []  # (key, label, g_start, g_end)
+    if granularity == "day":
+        for i in range(13, -1, -1):
+            d = today - timedelta(days=i)
+            jd = jdatetime.date.fromgregorian(date=d)
+            wd = _FA_WEEKDAYS[d.weekday()]
+            slots.append((d.isoformat(), f"{wd} {jd.day} {_JALALI_MONTHS[jd.month - 1]}", d, d + timedelta(days=1)))
+    elif granularity == "week":
+        end = today + timedelta(days=1)  # نیمه‌باز
+        for i in range(11, -1, -1):
+            we = today + timedelta(days=1) - timedelta(days=7 * i)
+            ws = we - timedelta(days=7)
+            js, je = jdatetime.date.fromgregorian(date=ws), jdatetime.date.fromgregorian(date=we - timedelta(days=1))
+            label = f"{js.day} {_JALALI_MONTHS[js.month - 1]} – {je.day} {_JALALI_MONTHS[je.month - 1]}"
+            slots.append((ws.isoformat(), label, ws, we))
+    elif granularity == "month":
+        start = jdatetime.date(today_j.year, today_j.month, 1)
+        months = []
+        cursor = start
+        for _ in range(12):
+            months.append((cursor.year, cursor.month))
+            cursor = _prev_jalali_month(cursor)
+        months.reverse()
+        for jy, jm in months:
+            g0 = jdatetime.date(jy, jm, 1).togregorian()
+            jn = jdatetime.date(jy + 1, 1, 1) if jm == 12 else jdatetime.date(jy, jm + 1, 1)
+            slots.append((f"{jy}-{jm:02d}", f"{_JALALI_MONTHS[jm - 1]} {jy}", g0, jn.togregorian()))
+    else:  # year
+        for i in range(4, -1, -1):
+            jy = today_j.year - i
+            g0 = jdatetime.date(jy, 1, 1).togregorian()
+            g1 = jdatetime.date(jy + 1, 1, 1).togregorian()
+            slots.append((str(jy), str(jy), g0, g1))
+
+    range_start = slots[0][2]
+    orders = (
+        Order.objects.exclude(status=OrderStatus.cancelled.value)
+        .filter(created_at__date__gte=range_start, created_at__date__lt=slots[-1][3])
+        .only("id", "created_at", "total_amount")
+    )
+    profit_map = _profit_map(range_start)
+
+    buckets = {key: {"label": label, "sales": 0, "orders": 0, "profit": 0, "visitors": 0}
+               for key, label, _s, _e in slots}
+    slot_by_date = slots  # بازیابی سریع: برای هر تاریخ میلادی، اسلات منطبق را پیدا می‌کنیم
+
+    def _slot_index(d):
+        # اسلات‌ها مرتب‌اند؛ جستجوی خطی (حداکثر ۱۴)
+        for idx, (_k, _l, s, e) in enumerate(slot_by_date):
+            if s <= d < e:
+                return idx
+        return None
+
+    for o in orders:
+        idx = _slot_index(o.created_at.date())
+        if idx is None:
+            continue
+        key = slots[idx][0]
+        b = buckets[key]
+        b["sales"] += int(o.total_amount)
+        b["orders"] += 1
+        b["profit"] += profit_map.get(o.id, 0)
+
+    # بازدیدکننده‌های یکتای هر بازه (از روی session_key)
+    for key, label, s, e in slots:
+        b = buckets[key]
+        b["visitors"] = (
+            PageView.objects.filter(created_at__date__gte=s, created_at__date__lt=e)
+            .values("session_key").distinct().count()
+        )
+
+    out = []
+    for key, label, s, e in slots:
+        b = buckets[key]
+        out.append({
+            "label": b["label"],
+            "sales": int(b["sales"]),
+            "orders": b["orders"],
+            "profit": int(b["profit"]),
+            "aov": (int(b["sales"]) // b["orders"]) if b["orders"] else 0,
+            "visitors": int(b["visitors"]),
+        })
+    return {"granularity": granularity, "buckets": out}
+
+
+def _month_kpis(g_start, g_end, profit_map):
+    oqs = Order.objects.exclude(status=OrderStatus.cancelled.value).filter(
+        created_at__date__gte=g_start, created_at__date__lt=g_end
+    )
+    sales = 0
+    orders = 0
+    profit = 0
+    for o in oqs.only("id", "total_amount"):
+        sales += int(o.total_amount)
+        orders += 1
+        profit += profit_map.get(o.id, 0)
+    return {
+        "sales": sales,
+        "orders": orders,
+        "profit": int(profit),
+        "aov": (sales // orders) if orders else 0,
+    }
+
+
+def sales_compare() -> dict:
+    """این ماه شمسی در برابر ماه قبل و همان ماهِ سال قبل — فروش/سفارش/سود/میانگین سفارش."""
+    today_j = jdatetime.date.fromgregorian(date=timezone.now().date())
+    cur_start = jdatetime.date(today_j.year, today_j.month, 1)
+    prev_start = _prev_jalali_month(cur_start)
+    year_ago_start = jdatetime.date(today_j.year - 1, today_j.month, 1)
+
+    def _next_month(d):
+        return jdatetime.date(d.year + 1, 1, 1) if d.month == 12 else jdatetime.date(d.year, d.month + 1, 1)
+
+    g_cur0, g_cur1 = cur_start.togregorian(), _next_month(cur_start).togregorian()
+    g_prev0, g_prev1 = prev_start.togregorian(), cur_start.togregorian()
+    g_ya0, g_ya1 = year_ago_start.togregorian(), _next_month(year_ago_start).togregorian()
+
+    profit_map = _profit_map(g_ya0)  # پوشش همهٔ سه بازه
+    cur = _month_kpis(g_cur0, g_cur1, profit_map)
+    prev = _month_kpis(g_prev0, g_prev1, profit_map)
+    year_ago = _month_kpis(g_ya0, g_ya1, profit_map)
+
+    def growth(c, p):
+        return round((c - p) / p * 100, 1) if p else None
+
+    def block(a, b):
+        return {
+            "sales_growth": growth(a["sales"], b["sales"]),
+            "orders_growth": growth(a["orders"], b["orders"]),
+            "profit_growth": growth(a["profit"], b["profit"]),
+        }
+
+    return {
+        "current_month": {**cur, "label": f"{_JALALI_MONTHS[today_j.month - 1]} {today_j.year}"},
+        "prev_month": {**prev, "label": f"{_JALALI_MONTHS[prev_start.month - 1]} {prev_start.year}"},
+        "same_month_last_year": {**year_ago, "label": f"{_JALALI_MONTHS[today_j.month - 1]} {today_j.year - 1}"},
+        "mom": block(cur, prev),
+        "yoy": block(cur, year_ago),
+    }

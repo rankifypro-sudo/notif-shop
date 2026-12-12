@@ -186,3 +186,55 @@ def delete_variation(product_id: int, variation_id: int) -> None:
     if not variation:
         raise BusinessRuleError("متغیر یافت نشد", 404)
     variation.delete()
+
+
+# ─── لایک و نظرات ────────────────────────────────────────────
+import re as _re
+
+from apps.common.exceptions import BusinessRuleError
+from apps.products.models import Product, ProductReview
+
+_SESSION_RE = _re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+_LIKE_COOLDOWN_SECONDS = 2  # فقط برای جلوگیری از دابل‌کلیک؛ لایک‌ها رایگان‌اند
+
+
+def like_product(product_id: int, delta: int) -> dict:
+    """افزایش/کاهش شمارندهٔ لایک به‌صورت اتمی. delta ∈ {+1, -1}."""
+    from django.db.models import F
+
+    if delta not in (+1, -1):
+        raise BusinessRuleError("درخواست نامعتبر است", 400)
+    if delta == -1:
+        # کسر نباید از صفر کمتر شود
+        Product.objects.filter(pk=product_id, likes__gt=0).update(likes=F("likes") - 1)
+    else:
+        Product.objects.filter(pk=product_id).update(likes=F("likes") + 1)
+    row = Product.objects.filter(pk=product_id).values("likes").first()
+    if row is None:
+        raise BusinessRuleError("محصول یافت نشد", 404)
+    return {"likes": int(row["likes"])}
+
+
+def list_reviews(product_id: int, limit: int = 50) -> list[ProductReview]:
+    get_product(str(product_id), include_drafts=True)  # 404 اگر محصول نباشد
+    return list(ProductReview.objects.filter(product_id=product_id, is_active=True)[:limit])
+
+
+def create_review(product_id: int, validated: dict) -> ProductReview:
+    from django.db.models import F
+
+    product = get_product(str(product_id), include_drafts=True)
+    text = (validated.get("text") or "").strip()
+    if not text:
+        raise BusinessRuleError("متن نظر را بنویسید", 400)
+    if len(text) > 1000:
+        raise BusinessRuleError("نظر حداکثر ۱۰۰۰ کاراکتر می‌تواند باشد", 400)
+    author = (validated.get("author_name") or "").strip() or "مهمان"
+    rating = validated.get("rating")
+    if rating is not None and not (1 <= int(rating) <= 5):
+        raise BusinessRuleError("امتیاز باید بین ۱ تا ۵ باشد", 400)
+    review = ProductReview.objects.create(
+        product=product, author_name=author[:60], text=text, rating=rating,
+    )
+    Product.objects.filter(pk=product_id).update(reviews_count=F("reviews_count") + 1)
+    return review

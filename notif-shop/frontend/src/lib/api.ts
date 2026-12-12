@@ -38,6 +38,7 @@ export interface ApiProduct {
   status?: 'draft' | 'published' | string;
   rating: number;
   reviews_count: number;
+  likes?: number;
   brand?: string | null;
   image?: string | null;
   is_active: boolean;
@@ -99,6 +100,7 @@ export interface ApiDashboardStats {
   total_sales_today: number;
   new_orders_today: number;
   total_visitors: number;
+  visitors_30d?: number;
   new_customers: number;
   total_products: number;
   total_orders: number;
@@ -270,6 +272,26 @@ export interface SiteSettingsAdmin extends SiteSettingsPublic, NotifbotSettings 
   torobpay_sheba?: string | null;
 }
 
+// ─── سئوی تکنیکال (پنل مدیریت) ───
+export type SeoSchemaLocation = 'website' | 'product' | 'category' | 'blog' | 'blog_post';
+
+export interface SeoSchemaEntry {
+  id: string;
+  name: string;
+  location: SeoSchemaLocation;
+  json: Record<string, unknown> | unknown[];
+  is_active: boolean;
+}
+
+export interface TechnicalSeoSettings {
+  robots_txt: string;
+  llms_txt: string;
+  schemas: SeoSchemaEntry[];
+  /** یک مسیر در هر سطر، مثل /landing/spring */
+  sitemap_extra: string;
+}
+
+
 export interface NotifbotLead {
   id: number;
   name: string;
@@ -369,6 +391,61 @@ export async function apiFetch<T>(
     throw new ApiError(res.status, detail);
   }
   return res.json() as Promise<T>;
+}
+
+export interface ApiProductReview {
+  id: number;
+  product_id: number;
+  author_name: string;
+  text: string;
+  rating?: number | null;
+  created_at?: string | null;
+}
+
+export interface AnalyticsTopPage {
+  path: string;
+  views: number;
+  visitors: number;
+  avg_dwell_ms: number;
+}
+
+export interface AnalyticsOverview {
+  range_days: number;
+  visitors: number;
+  pageviews: number;
+  today_visitors: number;
+  avg_dwell_ms: number;
+  top_pages: AnalyticsTopPage[];
+}
+
+export interface SalesSeriesBucket {
+  label: string;
+  sales: number;
+  orders: number;
+  profit: number;
+  aov: number;
+  visitors: number;
+}
+
+export interface SalesSeries {
+  granularity: 'day' | 'week' | 'month' | 'year' | string;
+  buckets: SalesSeriesBucket[];
+}
+
+export interface SalesCompareBlock {
+  label: string;
+  sales: number;
+  orders: number;
+  profit: number;
+  aov: number;
+}
+
+export interface SalesCompare {
+  current_month: SalesCompareBlock;
+  prev_month: SalesCompareBlock;
+  same_month_last_year: SalesCompareBlock;
+  mom: { sales_growth: number | null; orders_growth: number | null; profit_growth: number | null };
+  yoy: { sales_growth: number | null; orders_growth: number | null; profit_growth: number | null };
 }
 
 export interface AdminDiscountCode {
@@ -479,7 +556,10 @@ export const api = {
     apiFetch<ApiBanner[]>(`/banners/active?placement=${encodeURIComponent(placement)}`, {}, 'none'),
   trackBannerClick: (id: number) => apiFetch(`/banners/${id}/click`, { method: 'POST' }, 'none'),
   getBlogPosts: (publishedOnly = true) =>
-    apiFetch<ApiBlogPost[]>(`/blog/posts?published_only=${publishedOnly}`, {}, 'none'),
+    apiFetch<ApiBlogPost[]>(`/blog/posts?published_only=${publishedOnly}`, {}, publishedOnly ? 'none' : 'auto'),
+  // لیست کامل (شامل پیش‌نویس) برای پنل ادمین — با توکن ادمین
+  getAdminBlogPosts: () =>
+    apiFetch<ApiBlogPost[]>('/blog/posts?published_only=false'),
   getBlogPost: (slug: string) =>
     apiFetch<ApiBlogPost>(`/blog/posts/slug/${encodeURIComponent(slug)}`, {}, 'none'),
   getBlogPostById: (id: number | string) =>
@@ -487,6 +567,17 @@ export const api = {
   getBlogCategories: () =>
     apiFetch<ApiBlogCategory[]>('/blog/categories', {}, 'none'),
   getDashboardStats: () => apiFetch<ApiDashboardStats>('/dashboard/stats'),
+  getAnalyticsOverview: (days = 30) => apiFetch<AnalyticsOverview>(`/analytics/overview?days=${days}`),
+  getSalesSeries: (granularity: 'day' | 'week' | 'month' | 'year') => apiFetch<SalesSeries>(`/analytics/sales-series?granularity=${granularity}`),
+  getSalesCompare: () => apiFetch<SalesCompare>('/analytics/compare'),
+  trackPageView: (path: string, session: string) =>
+    apiFetch('/analytics/track', { method: 'POST', body: JSON.stringify({ path, session }) }, 'none'),
+  // لایک و نظرات محصول
+  likeProduct: (id: number) => apiFetch<{ likes: number }>(`/products/${id}/like`, { method: 'POST' }, 'none'),
+  unlikeProduct: (id: number) => apiFetch<{ likes: number }>(`/products/${id}/like`, { method: 'DELETE' }, 'none'),
+  getProductReviews: (id: number) => apiFetch<ApiProductReview[]>(`/products/${id}/reviews`, {}, 'none'),
+  createProductReview: (id: number, payload: { author_name?: string; text: string; rating?: number | null }) =>
+    apiFetch<ApiProductReview>(`/products/${id}/reviews`, { method: 'POST', body: JSON.stringify(payload) }, 'none'),
 
   // احراز هویت ادمین
   login: (email: string, password: string) =>
@@ -555,6 +646,12 @@ export const api = {
   getAdminSettings: () => apiFetch<SiteSettingsAdmin>('/settings/admin'),
   saveAdminSettings: (p: Partial<SiteSettingsAdmin>) =>
     apiFetch<{ message: string; settings: SiteSettingsAdmin }>('/settings/admin', { method: 'PUT', body: JSON.stringify(p) }),
+  // سئوی تکنیکال — robots.txt، llms.txt، اسکیماهای پویا، مسیرهای اضافهٔ نقشهٔ سایت
+  getTechnicalSeo: () => apiFetch<TechnicalSeoSettings>('/seo/technical'),
+  saveTechnicalSeo: (payload: TechnicalSeoSettings) =>
+    apiFetch<TechnicalSeoSettings & { message: string }>('/seo/technical', { method: 'PUT', body: JSON.stringify(payload) }),
+  getSeoSitemapData: () =>
+    apiFetch<{ products: Array<{ slug: string; lastmod?: string | null }>; posts: Array<{ slug: string; lastmod?: string | null }>; categories: Array<{ slug: string }> }>('/seo/sitemap-data', {}, 'none'),
   getCategoryBySlug: (slug: string) => apiFetch<ApiCategory>(`/categories/${encodeURIComponent(slug)}`, {}, 'none'),
   getNotifications: () => apiFetch<ApiNotifications>('/dashboard/notifications'),
   markNotificationsSeen: () => apiFetch<{ ok: boolean; last_seen: string }>('/dashboard/notifications/seen', { method: 'POST' }),
@@ -634,6 +731,7 @@ export function mapApiProduct(p: ApiProduct): FrontendProduct {
     originalPrice: p.original_price ?? undefined,
     rating: p.rating,
     reviews: p.reviews_count,
+    likes: p.likes ?? 0,
     image: p.image ?? '/images/hero-mobile.jpg',
     badge: p.badge ?? undefined,
     discount: p.discount ?? undefined,
@@ -651,6 +749,7 @@ export function mapApiBlogPost(p: ApiBlogPost): FrontendBlogPost {
     image: p.image ?? '/images/faq-tech.jpg',
     date: p.created_at ? new Date(p.created_at).toLocaleDateString('fa-IR') : '',
     category: p.category ?? 'عمومی',
+    views: p.views ?? 0,
     readTime: p.read_time ?? '۵ دقیقه',
     content: p.content ?? '',
   };

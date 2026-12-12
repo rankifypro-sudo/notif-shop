@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.common.permissions import IsAdminRole, IsActiveUser
+from apps.common.throttling import OrderCreateRateThrottle
 from apps.orders import services
 from apps.orders.serializers import (
     OrderCreateSerializer, OrderResponseSerializer, OrderStatusUpdateSerializer,
@@ -14,6 +15,8 @@ from apps.orders.serializers import (
 
 class OrderCollection(APIView):
     """POST /orders (عمومی — چک‌اوت) | GET /orders (ادمین)."""
+
+    throttle_classes = [OrderCreateRateThrottle]
 
     def get_permissions(self):
         return [AllowAny()] if self.request.method == "POST" else [IsAdminRole()]

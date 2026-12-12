@@ -28,6 +28,15 @@ class User(TimeStampModel):
     def __str__(self) -> str:
         return f"{self.full_name} <{self.email}>"
 
+    @property
+    def is_authenticated(self) -> bool:
+        """قرارداد جنگو/DRF — اشیای کاربر همیشه احرازشده‌اند (کاربر ناشناس None است)."""
+        return True
+
+    @property
+    def is_anonymous(self) -> bool:
+        return False
+
 
 class Favorite(TimeStampModel):
     """علاقه‌مندی مشتری — هر جفت (کاربر، محصول) فقط یک‌بار ثبت می‌شود."""
