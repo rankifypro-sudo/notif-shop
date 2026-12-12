@@ -40,7 +40,7 @@ class PromoUpdateSerializer(serializers.ModelSerializer):
 
 
 class DiscountCodeSerializer(serializers.Serializer):
-    """خروجی کد تخفیف (هم برای ادمین و هم اعتبارسنجی عمومی)."""
+    """خروجی کد تخفیف."""
 
     id = serializers.IntegerField(read_only=True)
     code = serializers.CharField()
@@ -51,7 +51,20 @@ class DiscountCodeSerializer(serializers.Serializer):
     max_uses = serializers.IntegerField(allow_null=True)
     used_count = serializers.IntegerField(read_only=True)
     is_active = serializers.BooleanField()
+    starts_at = serializers.DateTimeField(allow_null=True)
     expires_at = serializers.DateTimeField(allow_null=True)
+    customer_id = serializers.IntegerField(allow_null=True)
+    customer_name = serializers.SerializerMethodField()
+
+    def get_customer_name(self, obj):
+        customer = getattr(obj, "customer", None)
+        if customer is None:
+            try:
+                from apps.crm.models import Customer
+                customer = Customer.objects.filter(pk=getattr(obj, "customer_id", None)).first()
+            except Exception:
+                customer = None
+        return customer.name if customer else None
 
 
 class DiscountCodeCreateSerializer(serializers.Serializer):
@@ -62,11 +75,25 @@ class DiscountCodeCreateSerializer(serializers.Serializer):
     min_total = serializers.IntegerField(min_value=0, default=0)
     max_uses = serializers.IntegerField(min_value=1, required=False, allow_null=True, default=None)
     is_active = serializers.BooleanField(default=True)
+    starts_at = serializers.DateTimeField(required=False, allow_null=True, default=None)
     expires_at = serializers.DateTimeField(required=False, allow_null=True, default=None)
+    customer_id = serializers.IntegerField(required=False, allow_null=True, default=None)
+
+    def validate_customer_id(self, value):
+        if value is None:
+            return None
+        from apps.crm.models import Customer
+        if not Customer.objects.filter(pk=value).exists():
+            raise serializers.ValidationError("مشتری CRM یافت نشد")
+        return value
 
     def validate(self, attrs):
         if attrs.get("discount_type") == "percent" and attrs.get("discount_value", 0) > 100:
             raise serializers.ValidationError("درصد تخفیف نمی‌تواند بیشتر از ۱۰۰ باشد")
+        starts = attrs.get("starts_at")
+        expires = attrs.get("expires_at")
+        if starts and expires and starts >= expires:
+            raise serializers.ValidationError("«شروع اعتبار» باید قبل از «پایان اعتبار» باشد")
         return attrs
 
 
@@ -80,3 +107,4 @@ class DiscountCodeUpdateSerializer(DiscountCodeCreateSerializer):
 class DiscountValidateSerializer(serializers.Serializer):
     code = serializers.CharField(max_length=50)
     total = serializers.IntegerField(min_value=0)
+    phone = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")

@@ -19,6 +19,7 @@ const TITLE_MAP: Array<[RegExp, string]> = [
   [/^\/admin\/blog/, 'نوشته‌ها'],
   [/^\/admin\/orders/, 'سفارشات'],
   [/^\/admin\/promos/, 'پروموشن'],
+  [/^\/admin\/discount-codes/, 'کد تخفیف'],
   [/^\/admin\/analytics/, 'تحلیل و گزارشات'],
   [/^\/admin\/crm/, 'CRM'],
   [/^\/admin\/users/, 'کاربران'],

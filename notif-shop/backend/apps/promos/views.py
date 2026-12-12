@@ -86,7 +86,11 @@ def discount_validate(request):
     """اعتبارسنجی کد تخفیف نسبت به مبلغ سبد (عمومی)."""
     serializer = DiscountValidateSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
-    dc, amount = services.validate_discount(serializer.validated_data["code"], serializer.validated_data["total"])
+    dc, amount = services.validate_discount(
+        serializer.validated_data["code"],
+        serializer.validated_data["total"],
+        serializer.validated_data.get("phone"),
+    )
     data = DiscountCodeSerializer(dc).data
     data["discount_amount"] = amount
     data["final_total"] = serializer.validated_data["total"] - amount

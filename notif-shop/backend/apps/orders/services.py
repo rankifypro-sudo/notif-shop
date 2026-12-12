@@ -180,7 +180,7 @@ def create_order(validated: dict, user=None) -> Order:
     discount_amount = 0
     discount_code_obj = None
     if discount_code_raw:
-        discount_code_obj, discount_amount = promo_services.validate_discount(discount_code_raw, subtotal)
+        discount_code_obj, discount_amount = promo_services.validate_discount(discount_code_raw, subtotal, validated.get("customer_phone"))
 
     shipping_method, shipping_cost, payment_method, postal, address = _resolve_shipping_and_payment(
         validated, subtotal, discount_amount
@@ -211,6 +211,12 @@ def create_order(validated: dict, user=None) -> Order:
         )
     if discount_code_obj is not None:
         promo_services.consume_discount(discount_code_obj)
+
+    try:
+        from apps.crm import services as crm_services
+        crm_services.sync_customer_from_order(order)
+    except Exception:
+        logger.exception("همگام‌سازی CRM برای سفارش %s ناموفق بود", order.order_number)
 
     order = get_order(order.id)
     _notify_order(order, "created")

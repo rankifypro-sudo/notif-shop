@@ -4,20 +4,13 @@ import { useState, useEffect } from 'react';
 import {
   Plus, Edit2, Trash2, Save, X, Search, User, Mail, Phone,
   Tag, MessageSquare, ShoppingCart, Calendar, Star, Eye,
-  TrendingUp, ArrowRight
+  TrendingUp, ArrowRight, RefreshCw, Loader2, Users, Wallet, Crown, UserCheck,
 } from 'lucide-react';
 
 import { api, mapApiCustomer, type UICustomer } from '@/lib/api';
 
 type Customer = UICustomer;
 
-const initialCustomers: UICustomer[] = [
-  { id: 1, name: 'علی محمدی', email: 'ali@gmail.com', phone: '09123456789', tags: ['VIP','وفادار'], status: 'active', totalOrders: 12, totalSpent: 185000000, lastOrder: '۱۴۰۴/۰۶/۱۵', joinDate: '۱۴۰۳/۰۱/۱۵', source: 'اینستاگرام', score: 95, notes: [{ date: '۱۴۰۴/۰۶/۱۵', text: 'مشتری VIP — ارسال هدیه در سفارش بعدی', author: 'ادمین' }], address: 'تهران، ولیعصر', city: 'تهران' },
-  { id: 2, name: 'سارا کریمی', email: 'sara@yahoo.com', phone: '09351234567', tags: ['جدید'], status: 'active', totalOrders: 3, totalSpent: 28500000, lastOrder: '۱۴۰۴/۰۶/۱۰', joinDate: '۱۴۰۴/۰۴/۲۰', source: 'گوگل', score: 60, notes: [], address: 'اصفهان', city: 'اصفهان' },
-  { id: 3, name: 'رضا احمدی', email: 'reza@gmail.com', phone: '09119876543', tags: ['محلی','رشت'], status: 'active', totalOrders: 8, totalSpent: 45200000, lastOrder: '۱۴۰۴/۰۶/۱۴', joinDate: '۱۴۰۳/۰۸/۰۵', source: 'مراجعه حضوری', score: 78, notes: [{ date: '۱۴۰۴/۰۵/۲۰', text: 'علاقه‌مند به لوازم گیمینگ', author: 'پشتیبان' }], address: 'رشت، گلسار', city: 'رشت' },
-  { id: 4, name: 'نیلوفر نصیری', email: 'nilufar@gmail.com', phone: '09194567890', tags: ['ناراضی'], status: 'inactive', totalOrders: 1, totalSpent: 691000, lastOrder: '۱۴۰۴/۰۳/۱۰', joinDate: '۱۴۰۴/۰۳/۱۰', source: 'تلگرام', score: 25, notes: [{ date: '۱۴۰۴/۰۳/۱۲', text: 'شکایت از تأخیر ارسال — پیگیری شد', author: 'پشتیبان' }], address: 'شیراز', city: 'شیراز' },
-  { id: 5, name: 'مهدی رضایی', email: 'mehdi@hotmail.com', phone: '09021239876', tags: ['عمده‌فروش'], status: 'active', totalOrders: 25, totalSpent: 420000000, lastOrder: '۱۴۰۴/۰۶/۲۰', joinDate: '۱۴۰۲/۱۱/۰۱', source: 'معرفی دوستان', score: 98, notes: [{ date: '۱۴۰۴/۰۶/۲۰', text: 'خرید عمده ۵۰ قاب — تخفیف ۲۰٪ اعمال شد', author: 'ادمین' }], address: 'مشهد', city: 'مشهد' },
-];
 
 const tagColors: Record<string, string> = {
   'VIP': 'bg-yellow-100 text-yellow-700 border-yellow-200',
@@ -33,16 +26,83 @@ const fmt = (n: number) => new Intl.NumberFormat('fa-IR').format(n);
 const scoreColor = (s: number) => s >= 70 ? 'text-emerald-500' : s >= 40 ? 'text-yellow-500' : 'text-red-500';
 const scoreBg = (s: number) => s >= 70 ? 'bg-emerald-500' : s >= 40 ? 'bg-yellow-500' : 'bg-red-500';
 
-export default function CRMPage() {
-  const [customers, setCustomers] = useState<Customer[]>(initialCustomers);
-  const [selected, setSelected] = useState<Customer | null>(null);
+interface CrmStats { total: number; active: number; vip: number; inactive: number; total_spent_sum: number }
+interface CustomerFormState {
+  name: string; phone: string; email: string; city: string; address: string;
+  tags: string; status: 'active' | 'inactive'; source: string;
+}
+const emptyCustomerForm: CustomerFormState = { name: '', phone: '', email: '', city: '', address: '', tags: '', status: 'active', source: 'سفارش آنلاین' };
 
-  // بارگذاری مشتریان واقعی از API (بدون یادداشت — یادداشت‌ها هنگام بازشدن پروفایل لود می‌شوند)
-  useEffect(() => {
-    api.getCustomers()
-      .then(list => setCustomers(list.map(c => ({ ...mapApiCustomer(c), notes: [] }))))
-      .catch(() => {});
-  }, []);
+export default function CRMPage() {
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [stats, setStats] = useState<CrmStats | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Customer | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [form, setForm] = useState<CustomerFormState>(emptyCustomerForm);
+  const [formBusy, setFormBusy] = useState(false);
+
+  const load = () => {
+    setLoading(true);
+    Promise.all([api.getCustomers(), api.getCrmStats()])
+      .then(([list, st]) => {
+        setCustomers(list.map(c => ({ ...mapApiCustomer(c), notes: [] })));
+        setStats(st);
+        setError(null);
+      })
+      .catch(() => setError('اتصال به سرور برقرار نشد؛ مشتریان CRM بارگذاری نشدند.'))
+      .finally(() => setLoading(false));
+  };
+  useEffect(load, []);
+
+  const syncFromOrders = async () => {
+    setSyncing(true); setError(null);
+    try { await api.syncCrmFromOrders(); load(); }
+    catch { setError('بازسازی آمار از سفارشات ناموفق بود.'); }
+    finally { setSyncing(false); }
+  };
+
+  const openNew = () => { setEditingId(null); setForm(emptyCustomerForm); setFormOpen(true); };
+  const openEdit = (c: Customer) => {
+    setEditingId(c.id);
+    setForm({
+      name: c.name, phone: c.phone ?? '', email: c.email ?? '', city: c.city ?? '', address: c.address ?? '',
+      tags: c.tags.join('، '), status: (c.status as 'active' | 'inactive') ?? 'active', source: c.source === '—' ? '' : c.source,
+    });
+    setFormOpen(true);
+  };
+  const submitForm = async () => {
+    const name = form.name.trim();
+    if (!name) { setError('نام مشتری الزامی است'); return; }
+    setFormBusy(true); setError(null);
+    const tags = form.tags.split(/[،,]/).map(t => t.trim()).filter(Boolean);
+    const payload = {
+      name,
+      phone: form.phone.trim() || null,
+      email: form.email.trim() || null,
+      city: form.city.trim() || null,
+      address: form.address.trim() || null,
+      tags,
+      status: form.status,
+      source: form.source.trim() || null,
+    };
+    try {
+      if (editingId) await api.updateCustomer(editingId, payload); else await api.createCustomer(payload);
+      setFormOpen(false);
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ذخیره مشتری ناموفق بود');
+    } finally {
+      setFormBusy(false);
+    }
+  };
+  const removeCustomer = async (c: Customer) => {
+    if (typeof window !== 'undefined' && !window.confirm(`مشتری «${c.name}» حذف شود؟ یادداشت‌هایش هم پاک می‌شود.`)) return;
+    try { await api.deleteCustomer(c.id); load(); } catch { setError('حذف مشتری ناموفق بود.'); }
+  };
 
   // باز‌ شدن پروفایل مشتری → یادداشت‌های واقعی را از سرور بگیر
   const openProfile = (c: Customer) => {
@@ -157,7 +217,39 @@ export default function CRMPage() {
   return (
     <div className="p-5 sm:p-6 space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div><h2 className="text-xl font-black text-gray-800">مدیریت ارتباط با مشتریان (CRM)</h2><p className="text-sm text-gray-400 mt-0.5">{customers.length} مشتری</p></div>
+        <div><h2 className="text-xl font-black text-gray-800">مدیریت ارتباط با مشتریان (CRM)</h2><p className="text-sm text-gray-400 mt-0.5">{customers.length} مشتری — آمار واقعی از دیتابیس</p></div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button onClick={syncFromOrders} disabled={syncing} title="ساخت/به‌روزرسانی مشتریان از روی سفارش‌های ثبت‌شده"
+            className="flex items-center gap-1.5 text-xs font-black text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-xl px-3 py-2.5 transition-colors disabled:opacity-60">
+            {syncing ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} بازسازی از سفارشات
+          </button>
+          <button onClick={openNew} className="flex items-center gap-1.5 text-xs font-black text-white bg-teal-600 hover:bg-teal-700 rounded-xl px-4 py-2.5 transition-colors shadow-sm">
+            <Plus size={14} /> مشتری جدید
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <p className="flex items-center gap-2 text-[11px] font-bold text-red-600 bg-red-50 border border-red-100 rounded-xl px-4 py-2.5">{error}</p>
+      )}
+
+      {/* نوار آمار CRM */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        {[
+          { icon: Users, label: 'کل مشتریان', value: fmt(stats?.total ?? customers.length), cls: 'from-teal-400 to-emerald-600' },
+          { icon: UserCheck, label: 'فعال', value: fmt(stats?.active ?? customers.filter(c => c.status === 'active').length), cls: 'from-blue-400 to-sky-600' },
+          { icon: Crown, label: 'VIP (امتیاز ۸۰+)', value: fmt(stats?.vip ?? customers.filter(c => c.score >= 80).length), cls: 'from-amber-400 to-orange-500' },
+          { icon: Wallet, label: 'مجموع خرید (ت)', value: fmt(stats?.total_spent_sum ?? customers.reduce((a, c) => a + c.totalSpent, 0)), cls: 'from-violet-400 to-purple-600' },
+        ].map((sCard, i) => {
+          const Icon = sCard.icon;
+          return (
+            <div key={i} className={`rounded-2xl bg-gradient-to-br ${sCard.cls} text-white p-4 shadow-sm`}>
+              <Icon size={18} className="text-white/80" />
+              <p className="text-2xl font-black mt-2 tabular-nums">{sCard.value}</p>
+              <p className="text-[11px] font-bold text-white/85 mt-0.5">{sCard.label}</p>
+            </div>
+          );
+        })}
       </div>
 
       {/* Tag filters */}
@@ -172,6 +264,62 @@ export default function CRMPage() {
         <div className="relative max-w-md"><Search size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="جستجو نام، ایمیل یا موبایل..." className="w-full bg-gray-50 border border-gray-200 rounded-xl py-2.5 pr-9 pl-4 text-sm outline-none focus:border-teal-400" /></div>
       </div>
 
+      {/* فرم ساخت/ویرایش مشتری */}
+      {formOpen && (
+        <div className="bg-white rounded-2xl border-2 border-dashed border-teal-200 bg-teal-50/30 p-4 sm:p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-black text-teal-800">{editingId ? 'ویرایش مشتری' : 'مشتری جدید'}</p>
+            <button onClick={() => setFormOpen(false)} className="p-1.5 text-gray-400 hover:text-gray-600"><X size={16} /></button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="text-[11px] font-bold text-gray-600">نام و نام خانوادگی *
+              <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="علی محمدی"
+                className="mt-1 w-full border border-teal-200 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-teal-400 bg-white" />
+            </label>
+            <label className="text-[11px] font-bold text-gray-600">موبایل
+              <input value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="09123456789" dir="ltr"
+                className="mt-1 w-full border border-teal-200 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-teal-400 bg-white" />
+            </label>
+            <label className="text-[11px] font-bold text-gray-600">ایمیل
+              <input value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="ali@example.com" dir="ltr"
+                className="mt-1 w-full border border-teal-200 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-teal-400 bg-white" />
+            </label>
+            <label className="text-[11px] font-bold text-gray-600">شهر
+              <input value={form.city} onChange={e => setForm({ ...form, city: e.target.value })} placeholder="رشت"
+                className="mt-1 w-full border border-teal-200 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-teal-400 bg-white" />
+            </label>
+            <label className="text-[11px] font-bold text-gray-600 sm:col-span-2">نشانی
+              <input value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} placeholder="خیابان، کوچه، پلاک..."
+                className="mt-1 w-full border border-teal-200 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-teal-400 bg-white" />
+            </label>
+            <label className="text-[11px] font-bold text-gray-600">برچسب‌ها (با «،» جدا کنید)
+              <input value={form.tags} onChange={e => setForm({ ...form, tags: e.target.value })} placeholder="VIP، وفادار"
+                className="mt-1 w-full border border-teal-200 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-teal-400 bg-white" />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-[11px] font-bold text-gray-600">وضعیت
+                <select value={form.status} onChange={e => setForm({ ...form, status: e.target.value as 'active' | 'inactive' })}
+                  className="mt-1 w-full border border-teal-200 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-teal-400 bg-white">
+                  <option value="active">فعال</option>
+                  <option value="inactive">غیرفعال</option>
+                </select>
+              </label>
+              <label className="text-[11px] font-bold text-gray-600">منبع آشنایی
+                <input value={form.source} onChange={e => setForm({ ...form, source: e.target.value })} placeholder="اینستاگرام"
+                  className="mt-1 w-full border border-teal-200 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-teal-400 bg-white" />
+              </label>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 pt-1">
+            <button onClick={submitForm} disabled={formBusy} className="flex items-center gap-1.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs font-black px-5 py-2.5 rounded-xl transition-colors">
+              {formBusy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+              {editingId ? 'ذخیره تغییرات' : 'افزودن مشتری'}
+            </button>
+            <button onClick={() => setFormOpen(false)} className="text-xs font-bold text-gray-500 hover:text-gray-700 px-4 py-2.5">انصراف</button>
+          </div>
+        </div>
+      )}
+
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full">
@@ -184,7 +332,13 @@ export default function CRMPage() {
               <th className="text-center text-xs text-gray-400 font-bold px-5 py-4">عملیات</th>
             </tr></thead>
             <tbody>
-              {filtered.map(c => (
+              {loading && (
+                <tr><td colSpan={6} className="px-5 py-10 text-center text-xs text-gray-400"><Loader2 size={22} className="animate-spin inline-block text-teal-500" /><p className="mt-2">در حال بارگذاری مشتریان...</p></td></tr>
+              )}
+              {!loading && filtered.length === 0 && (
+                <tr><td colSpan={6} className="px-5 py-10 text-center text-xs text-gray-400">{search || tagFilter ? 'نتیجه‌ای یافت نشد.' : 'هنوز مشتری‌ای ثبت نشده — «مشتری جدید» بزنید یا «بازسازی از سفارشات» کنید.'}</td></tr>
+              )}
+              {!loading && filtered.map(c => (
                 <tr key={c.id} className="border-t border-gray-50 hover:bg-gray-50/60 transition-colors group cursor-pointer" onClick={() => openProfile(c)}>
                   <td className="px-5 py-4">
                     <div className="flex items-center gap-3">
@@ -198,7 +352,15 @@ export default function CRMPage() {
                   <td className="px-3 py-4 hidden lg:table-cell">
                     <div className="flex items-center gap-2"><div className="w-12 h-1.5 bg-gray-100 rounded-full overflow-hidden"><div className={`h-full rounded-full ${scoreBg(c.score)}`} style={{ width: `${c.score}%` }} /></div><span className={`text-xs font-black ${scoreColor(c.score)}`}>{c.score}</span></div>
                   </td>
-                  <td className="px-5 py-4"><button className="text-xs font-bold text-teal-600 bg-teal-50 hover:bg-teal-100 px-3 py-2 rounded-xl transition-colors">مشاهده</button></td>
+                  <td className="px-5 py-4">
+                    <div className="flex items-center justify-center gap-1.5">
+                      <button className="text-xs font-bold text-teal-600 bg-teal-50 hover:bg-teal-100 px-3 py-2 rounded-xl transition-colors">مشاهده</button>
+                      <button onClick={(e) => { e.stopPropagation(); openEdit(c); }} aria-label="ویرایش مشتری" title="ویرایش"
+                        className="p-2 text-gray-400 hover:text-teal-600 hover:bg-teal-50 rounded-xl transition-colors"><Edit2 size={14} /></button>
+                      <button onClick={(e) => { e.stopPropagation(); removeCustomer(c); }} aria-label="حذف مشتری" title="حذف"
+                        className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-colors"><Trash2 size={14} /></button>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>

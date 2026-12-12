@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Save, Store, Globe, Truck, CreditCard, Bell, Palette, MapPin, Image as ImageIcon, Info, Loader2, Percent, Timer, Trash2, Eye, EyeOff, Landmark, Wallet, Bot } from 'lucide-react';
 import { api, uploadImage, uploadLogo } from '@/lib/api';
-import { isoToShamsi, isoToShamsiDateTime, shamsiToIso, shamsiDateTimeToIso, todayShamsi } from '@/lib/jalali';
+import { isoToShamsiDateTime } from '@/lib/jalali';
+import ShamsiDatePicker from '@/components/ShamsiDatePicker';
 
 type Tab = 'general' | 'seo' | 'social' | 'shipping' | 'payment' | 'contact' | 'about' | 'discount' | 'notiftime' | 'notifications' | 'appearance' | 'notifbot';
 
@@ -132,11 +133,11 @@ export default function SettingsPage() {
         if (s.torobpay_sheba != null) setTorobpaySheba(String(s.torobpay_sheba));
         if (typeof s.global_discount_enabled === 'boolean') setGdEnabled(s.global_discount_enabled);
         if (s.global_discount_percent != null) setGdPercent(String(s.global_discount_percent));
-        if (s.global_discount_start) setGdStart(isoToShamsi(String(s.global_discount_start)));
-        if (s.global_discount_end) setGdEnd(isoToShamsi(String(s.global_discount_end)));
+        if (s.global_discount_start != null) setGdStart(String(s.global_discount_start));
+        if (s.global_discount_end != null) setGdEnd(String(s.global_discount_end));
         if (typeof s.notif_time_enabled === 'boolean') setNtEnabled(s.notif_time_enabled);
         if (s.notif_time_title) setNtTitle(String(s.notif_time_title));
-        if (s.notif_time_end) setNtEnd(isoToShamsiDateTime(String(s.notif_time_end)));
+        if (s.notif_time_end != null) setNtEnd(String(s.notif_time_end));
         if (s.site_logo != null) setSiteLogo(String(s.site_logo));
         if (s.shop_name != null) setShopName(String(s.shop_name));
         if (s.shop_desc != null) setShopDesc(String(s.shop_desc));
@@ -182,12 +183,11 @@ export default function SettingsPage() {
   };
 
   const handleSave = async () => {
-    const gdStartIso = gdStart.trim() ? shamsiToIso(gdStart) : '';
-    const gdEndIso = gdEnd.trim() ? shamsiToIso(gdEnd) : '';
-    const ntEndIso = ntEnd.trim() ? shamsiDateTimeToIso(ntEnd) : '';
-    if (gdStart.trim() && !gdStartIso) { alert('تاریخ شروع تخفیف کلی نامعتبر است (مثال: ' + todayShamsi() + ')'); return; }
-    if (gdEnd.trim() && !gdEndIso) { alert('تاریخ پایان تخفیف کلی نامعتبر است (مثال: ' + todayShamsi() + ')'); return; }
-    if (ntEnd.trim() && !ntEndIso) { alert('تاریخ/ساعت پایان نوتیف تایم نامعتبر است (مثال: 1404/09/15 23:59)'); return; }
+    // مقادیر تاریخ‌ها از تقویم شمسی به‌صورت ISO ذخیره می‌شوند
+    const gdStartIso = gdStart.trim();
+    const gdEndIso = gdEnd.trim();
+    const ntEndIso = ntEnd.trim();
+    if (gdStartIso && gdEndIso && gdStartIso > gdEndIso) { alert('«از تاریخ» نباید بعد از «تا تاریخ» باشد'); return; }
     const gdPct = Math.max(0, Math.min(100, Number(gdPercent) || 0));
     // کارت به کارت — نرمال‌سازی و اعتبارسنجی
     const normCard = cardNumber.replace(/\D/g, '');
@@ -218,11 +218,11 @@ export default function SettingsPage() {
       await api.saveAdminSettings({
         global_discount_enabled: gdEnabled,
         global_discount_percent: gdPct,
-        global_discount_start: gdStartIso ?? '',
-        global_discount_end: gdEndIso ?? '',
+        global_discount_start: gdStartIso,
+        global_discount_end: gdEndIso,
         notif_time_enabled: ntEnabled,
         notif_time_title: ntTitle,
-        notif_time_end: ntEndIso ?? '',
+        notif_time_end: ntEndIso,
         site_logo: siteLogo,
         contact_phone: contactPhone,
         contact_email: contactEmail,
@@ -651,20 +651,18 @@ export default function SettingsPage() {
                 className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm font-bold focus:border-teal-400 focus:bg-white focus:outline-none transition-all" />
             </div>
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-1.5">از تاریخ (شمسی)</label>
-              <input value={gdStart} onChange={e => setGdStart(e.target.value)} placeholder={`${todayShamsi()} (اختیاری)`} dir="ltr"
-                className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm focus:border-teal-400 focus:bg-white focus:outline-none transition-all" />
+              <label className="block text-sm font-bold text-gray-700 mb-1.5">از تاریخ</label>
+              <ShamsiDatePicker value={gdStart} onChange={setGdStart} placeholder="بدون محدودیت (اختیاری)" />
             </div>
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-1.5">تا تاریخ (شمسی)</label>
-              <input value={gdEnd} onChange={e => setGdEnd(e.target.value)} placeholder={`${todayShamsi()} (اختیاری)`} dir="ltr"
-                className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm focus:border-teal-400 focus:bg-white focus:outline-none transition-all" />
+              <label className="block text-sm font-bold text-gray-700 mb-1.5">تا تاریخ</label>
+              <ShamsiDatePicker value={gdEnd} onChange={setGdEnd} placeholder="بدون محدودیت (اختیاری)" />
             </div>
           </div>
-          <p className="text-[11px] text-gray-400 -mt-3">تاریخ‌ها را به‌صورت شمسی وارد کنید (مثال: 1404/09/15). خالی گذاشتن یعنی بدون محدودیت زمانی.</p>
+          <p className="text-[11px] text-gray-400 -mt-3">تاریخ‌ها را از تقویم شمسی انتخاب کنید. خالی گذاشتن یعنی بدون محدودیت زمانی.</p>
           {gdEnabled && Number(gdPercent) > 0 && (
             <div className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-xl px-4 py-3">
-              ✅ تخفیف کلی «{Number(gdPercent)}٪» فعال است{gdStart && <> از <b>{gdStart}</b></>}{gdEnd && <> تا <b>{gdEnd}</b></>}.
+              ✅ تخفیف کلی «{Number(gdPercent)}٪» فعال است{gdStart && <> از <b>{isoToShamsiDateTime(gdStart).slice(0, 10)}</b></>}{gdEnd && <> تا <b>{isoToShamsiDateTime(gdEnd).slice(0, 10)}</b></>}.
             </div>
           )}
           <div>
@@ -686,15 +684,14 @@ export default function SettingsPage() {
               <I value={ntTitle} onChange={setNtTitle} placeholder="نوتیف تایم" />
             </div>
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-1.5">پایان شمارشگر (شمسی + ساعت)</label>
-              <input value={ntEnd} onChange={e => setNtEnd(e.target.value)} placeholder="1404/09/17 23:59" dir="ltr"
-                className="w-full bg-gray-50/50 border-2 border-gray-100 rounded-xl py-2.5 px-4 text-sm focus:border-teal-400 focus:bg-white focus:outline-none transition-all" />
-              <p className="text-[11px] text-gray-400 mt-1">مثال: 1404/09/17 23:59 — پس از این زمان، بخش نوتیف تایم به‌صورت خودکار مخفی می‌شود.</p>
+              <label className="block text-sm font-bold text-gray-700 mb-1.5">پایان شمارشگر</label>
+              <ShamsiDatePicker mode="datetime" value={ntEnd} onChange={setNtEnd} placeholder="انتخاب تاریخ و ساعت پایان" />
+              <p className="text-[11px] text-gray-400 mt-1">پس از این زمان، بخش نوتیف تایم به‌صورت خودکار مخفی می‌شود.</p>
             </div>
           </div>
           {ntEnabled && (
             <div className="text-xs font-bold text-orange-700 bg-orange-50 border border-orange-100 rounded-xl px-4 py-3">
-              🔥 نوتیف تایم فعال است{ntEnd && <> — پایان: «{ntEnd}»</>}. محصولات دارای تخفیف (شامل تخفیف کلی) در صفحهٔ اصلی نمایش داده می‌شوند.
+              🔥 نوتیف تایم فعال است{ntEnd && <> — پایان: «{isoToShamsiDateTime(ntEnd)}»</>}. محصولات دارای تخفیف (شامل تخفیف کلی) در صفحهٔ اصلی نمایش داده می‌شوند.
             </div>
           )}
           <div>

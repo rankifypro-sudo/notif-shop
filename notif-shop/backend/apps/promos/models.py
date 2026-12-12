@@ -50,7 +50,13 @@ class DiscountCode(TimeStampModel):
     max_uses = models.IntegerField(null=True, blank=True)     # None = نامحدود
     used_count = models.IntegerField(default=0)
     is_active = models.BooleanField(default=True)
-    expires_at = models.DateTimeField(null=True, blank=True)
+    starts_at = models.DateTimeField(null=True, blank=True)   # شروع اعتبار (خالی = از همیشه)
+    expires_at = models.DateTimeField(null=True, blank=True)  # پایان اعتبار (خالی = برای همیشه)
+    # اگر پر شود، فقط همین مشتری CRM با شمارهٔ موبایلش می‌تواند استفاده کند (خالی = عمومی)
+    customer = models.ForeignKey(
+        "crm.Customer", on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="discount_codes", db_index=True,
+    )
 
     class Meta:
         db_table = "discount_codes"
