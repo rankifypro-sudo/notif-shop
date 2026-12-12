@@ -404,3 +404,54 @@ body {
 .pc-like-pop {
   animation: pcLikePop 0.45s cubic-bezier(0.2, 1.6, 0.35, 1);
 }
+
+/* ===== صفحهٔ ۴۰۴ ===== */
+.nf-outline {
+  color: transparent;
+  -webkit-text-stroke: 2.5px rgba(0, 105, 86, 0.30);
+  text-stroke: 2.5px rgba(0, 105, 86, 0.30);
+}
+
+@keyframes nfFloat {
+  0%, 100% { transform: translateY(0) rotate(var(--nf-rot, 0deg)); }
+  50% { transform: translateY(-16px) rotate(var(--nf-rot, 0deg)); }
+}
+.nf-float { animation: nfFloat 3.6s ease-in-out infinite; }
+.nf-float-late { animation-delay: -1.2s; }
+.nf-float-slow { animation-duration: 4.8s; animation-delay: -2.3s; }
+
+@keyframes nfWiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-2.4deg); }
+  60% { transform: rotate(2.1deg); }
+  80% { transform: rotate(-0.8deg); }
+}
+.nf-wiggle { animation: nfWiggle 3.1s ease-in-out infinite; }
+
+@keyframes nfBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.08); }
+}
+.nf-blink { animation: nfBlink 4.6s ease-in-out infinite; }
+
+@keyframes nfDash {
+  to { stroke-dashoffset: -120; }
+}
+.nf-dash { animation: nfDash 5s linear infinite; }
+
+@keyframes nfDrop {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: 1; }
+  60%, 100% { transform: translateY(16px); opacity: 0; }
+}
+.nf-drop { animation: nfDrop 2.4s ease-in infinite; }
+
+@keyframes nfQuipFade {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.nf-quip-fade { animation: nfQuipFade 0.45s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nf-float, .nf-wiggle, .nf-blink, .nf-dash, .nf-drop, .nf-quip-fade { animation: none !important; }
+}
