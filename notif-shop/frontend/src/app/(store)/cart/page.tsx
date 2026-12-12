@@ -21,7 +21,7 @@ export default function CartPage() {
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [postalCode, setPostalCode] = useState('');
-  const [shippingMethod, setShippingMethod] = useState<'courier' | 'post'>('post');
+  const [shippingMethod, setShippingMethod] = useState<'courier' | 'post' | 'tipax'>('post');
   const [paymentMethod, setPaymentMethod] = useState<'online' | 'torobpay' | 'card' | 'cod'>('cod');
   const [copiedCard, setCopiedCard] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -67,6 +67,7 @@ export default function CartPage() {
   const defaultShipCost = Math.max(0, Number(shop?.default_shipping_cost ?? 50_000) || 0);
   const courierEnabled = shop?.local_delivery_enabled !== false;
   const postEnabled = shop?.national_shipping_enabled !== false;
+  const tipaxEnabled = shop?.tipax_enabled === true;
   const onlineEnabled = shop?.online_payment_enabled !== false && shop?.sep_configured === true;
   const torobpayEnabled = shop?.torobpay_enabled === true;
   const cardEnabled = shop?.card_payment_enabled !== false;
@@ -77,14 +78,15 @@ export default function CartPage() {
   const effectiveTotal = payableBeforeShipping + shippingCost;
   const totalQty = cartCount(items);
 
-  const SHIPPING_FA: Record<string, string> = { courier: 'پیک در رشت', post: 'پست سراسری' };
+  const SHIPPING_FA: Record<string, string> = { courier: 'پیک در رشت', post: 'پست سراسری', tipax: 'تیپاکس' };
   const PAYMENT_FA: Record<string, string> = { online: 'درگاه پرداخت بانکی', torobpay: 'ترب پی (اقساطی)', card: 'کارت به کارت', cod: 'پرداخت در محل' };
 
   // اگر با بارگذاری تنظیمات، گزینهٔ انتخابی فعال نباشد → به اولین گزینهٔ فعال سوییچ کن
   useEffect(() => {
     if (!shop) return;
-    if (shippingMethod === 'courier' && !courierEnabled && postEnabled) setShippingMethod('post');
-    if (shippingMethod === 'post' && !postEnabled && courierEnabled) setShippingMethod('courier');
+    if (shippingMethod === 'courier' && !courierEnabled && (postEnabled || tipaxEnabled)) setShippingMethod(postEnabled ? 'post' : 'tipax');
+    if (shippingMethod === 'post' && !postEnabled && (courierEnabled || tipaxEnabled)) setShippingMethod(courierEnabled ? 'courier' : 'tipax');
+    if (shippingMethod === 'tipax' && !tipaxEnabled && (postEnabled || courierEnabled)) setShippingMethod(postEnabled ? 'post' : 'courier');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shop]);
   useEffect(() => {
@@ -215,7 +217,7 @@ export default function CartPage() {
     if (cleanName.length < 3) { setError('نام را کامل وارد کنید'); return; }
     if (!/^(09\d{9}|\+989\d{9}|00989\d{9})$/.test(cleanPhone)) { setError('شمارهٔ موبایل معتبر وارد کنید (مثال: 09123456789)'); return; }
     if (!cleanAddress) { setError('آدرس ارسال الزامی است'); return; }
-    if (shippingMethod === 'post' && !/^\d{10}$/.test(cleanPostal)) { setError('کد پستی ۱۰ رقمی برای ارسال پستی الزامی است'); return; }
+    if ((shippingMethod === 'post' || shippingMethod === 'tipax') && !/^\d{10}$/.test(cleanPostal)) { setError('کد پستی ۱۰ رقمی برای ارسال سراسری الزامی است'); return; }
     if (cleanPostal && !/^\d{10}$/.test(cleanPostal)) { setError('کد پستی باید دقیقاً ۱۰ رقمی باشد'); return; }
     setBusy(true);
     try {
@@ -473,7 +475,7 @@ export default function CartPage() {
                   <input value={name} onChange={(e) => setName(e.target.value)} placeholder="نام و نام خانوادگی گیرنده *" className="w-full border border-gray-200 rounded-xl px-4 py-3 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent bg-gray-50" />
                   <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="numeric" placeholder="شمارهٔ موبایل *" dir="ltr" className="w-full border border-gray-200 rounded-xl px-4 py-3 text-xs text-left focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent bg-gray-50 tabular-nums" />
                 </div>
-                <textarea value={address} onChange={(e) => setAddress(e.target.value)} placeholder={shippingMethod === 'post' ? 'آدرس کامل پستی (استان، شهر، خیابان، پلاک) *' : 'آدرس ارسال در رشت *'} rows={2} className="w-full border border-gray-200 rounded-xl px-4 py-3 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent bg-gray-50" />
+                <textarea value={address} onChange={(e) => setAddress(e.target.value)} placeholder={shippingMethod === 'post' || shippingMethod === 'tipax' ? 'آدرس کامل پستی (استان، شهر، خیابان، پلاک) *' : 'آدرس ارسال در رشت *'} rows={2} className="w-full border border-gray-200 rounded-xl px-4 py-3 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent bg-gray-50" />
                 <div className="relative">
                   <Hash size={13} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                   <input
@@ -481,7 +483,7 @@ export default function CartPage() {
                     onChange={(e) => setPostalCode(e.target.value.replace(/\D/g, '').slice(0, 10))}
                     inputMode="numeric"
                     dir="ltr"
-                    placeholder={shippingMethod === 'post' ? 'کد پستی ۱۰ رقمی *' : 'کد پستی (۱۰ رقم — در صورت وجود)'}
+                    placeholder={shippingMethod === 'post' || shippingMethod === 'tipax' ? 'کد پستی ۱۰ رقمی *' : 'کد پستی (۱۰ رقم — در صورت وجود)'}
                     className="w-full border border-gray-200 rounded-xl py-3 pl-4 pr-10 text-xs text-left focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent bg-gray-50 tracking-[0.25em] tabular-nums"
                   />
                 </div>
@@ -514,7 +516,19 @@ export default function CartPage() {
                     <span className={`w-4 h-4 rounded-full border-2 shrink-0 flex items-center justify-center ${shippingMethod === 'post' ? 'border-teal-600' : 'border-gray-300'}`}>{shippingMethod === 'post' && <span className="w-2 h-2 rounded-full bg-teal-600" />}</span>
                   </button>
                 )}
-                {!courierEnabled && !postEnabled && (
+                {tipaxEnabled && (
+                  <button type="button" onClick={() => setShippingMethod('tipax')} aria-pressed={shippingMethod === 'tipax'}
+                    className={`w-full flex items-center gap-2.5 rounded-2xl border-2 px-3 py-2.5 text-right transition-all ${shippingMethod === 'tipax' ? 'border-teal-500 bg-teal-50/70 ring-2 ring-teal-500/25' : 'border-gray-100 bg-gray-50 hover:border-teal-200'}`}>
+                    <span className="w-9 h-9 rounded-xl bg-white flex items-center justify-center border border-gray-100 shrink-0"><Truck size={17} className="text-teal-700" /></span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[11px] font-black text-gray-800">تیپاکس</span>
+                      <span className="block text-[9px] text-gray-400 font-bold mt-0.5">سراسر ایران با تیپاکس — کد پستی لازم است</span>
+                    </span>
+                    <span className="text-[10px] font-black text-teal-700 shrink-0">{freeShipping ? 'رایگان' : `${formatPrice(defaultShipCost)} ت`}</span>
+                    <span className={`w-4 h-4 rounded-full border-2 shrink-0 flex items-center justify-center ${shippingMethod === 'tipax' ? 'border-teal-600' : 'border-gray-300'}`}>{shippingMethod === 'tipax' && <span className="w-2 h-2 rounded-full bg-teal-600" />}</span>
+                  </button>
+                )}
+                {!courierEnabled && !postEnabled && !tipaxEnabled && (
                   <p className="text-[10px] font-bold text-red-600 bg-red-50 border border-red-100 rounded-xl px-3 py-2.5">ارسال موقتاً غیرفعال است؛ لطفاً با فروشگاه تماس بگیرید.</p>
                 )}
               </div>

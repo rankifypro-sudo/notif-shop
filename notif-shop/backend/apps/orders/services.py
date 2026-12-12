@@ -118,6 +118,9 @@ def _resolve_shipping_and_payment(validated: dict, subtotal: int, discount_amoun
 
     هزینهٔ ارسال: اگر «جمع قابل پرداخت قبل از ارسال» >= آستانهٔ ارسال رایگانِ خودِ ادمین → رایگان،
     در غیر این صورت «هزینه ارسال پیش‌فرض»ِ تنظیمات. خروجی: (shipping_method, shipping_cost, payment_method, postal, address)
+
+    روش‌های مجاز: courier (پیک در رشت) | post (پست سراسری) | tipax (تیپاکس سراسری)
+    تیپاکس علاوه بر فعال بودن در تنظیمات، آدرس و کد پستی ۱۰ رقمی مشتری را لازم دارد.
     """
     from apps.common import site_settings
 
@@ -130,15 +133,18 @@ def _resolve_shipping_and_payment(validated: dict, subtotal: int, discount_amoun
     if shipping_method == "courier":
         if not site_settings.get_bool("local_delivery_enabled", True):
             raise BusinessRuleError("ارسال با پیک در رشت در حال حاضر غیرفعال است", 400)
+    elif shipping_method == "tipax":
+        if not site_settings.get_bool("tipax_enabled", False):
+            raise BusinessRuleError("ارسال با تیپاکس در حال حاضر غیرفعال است", 400)
     elif not site_settings.get_bool("national_shipping_enabled", True):
         raise BusinessRuleError("ارسال پستی به سراسر کشور در حال حاضر غیرفعال است", 400)
 
-    # ─── آدرس/کد پستی برای ارسال پستی اجباری است ───
-    if shipping_method == "post":
+    # ─── آدرس/کد پستی برای ارسال پستی و تیپاکس اجباری است ───
+    if shipping_method in ("post", "tipax"):
         if not address:
-            raise BusinessRuleError("آدرس ارسال برای پست سراسری الزامی است", 400)
+            raise BusinessRuleError("آدرس ارسال برای ارسال سراسری الزامی است", 400)
         if not postal or not (postal.isdigit() and len(postal) == 10):
-            raise BusinessRuleError("کد پستی ۱۰ رقمی برای ارسال پستی الزامی است", 400)
+            raise BusinessRuleError("کد پستی ۱۰ رقمی برای ارسال سراسری الزامی است", 400)
     elif not address:
         raise BusinessRuleError("آدرس ارسال الزامی است", 400)
 

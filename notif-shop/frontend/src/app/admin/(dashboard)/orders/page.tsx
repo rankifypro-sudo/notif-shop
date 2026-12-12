@@ -35,6 +35,50 @@ export default function OrdersPage() {
   const [ordersError, setOrdersError] = useState<string | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<DemoOrder | null>(null);
 
+  // ─── تیپاکس: ثبت سفارش در پنل ای‌تیپاکس از همین صفحه ───
+  const [tipaxCities, setTipaxCities] = useState<Array<{ id: number; title: string; state: string }>>([]);
+  const [tipaxCitiesTried, setTipaxCitiesTried] = useState(false);
+  const [tipaxCityQuery, setTipaxCityQuery] = useState('');
+  const [tipaxBusy, setTipaxBusy] = useState(false);
+  const [tipaxMsg, setTipaxMsg] = useState<string | null>(null);
+
+  const selectedId = selectedOrder?.id;
+  const selectedMethod = selectedOrder?.shippingMethodRaw;
+  useEffect(() => {
+    if (!selectedOrder || selectedMethod !== 'tipax' || tipaxCitiesTried) return;
+    api.tipaxCities()
+      .then((res) => { setTipaxCities(res.cities ?? []); if (res.error) setTipaxMsg(res.error); })
+      .catch((err) => setTipaxMsg(err instanceof Error ? err.message : 'بارگذاری شهرهای تیپاکس ناموفق بود'))
+      .finally(() => setTipaxCitiesTried(true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, selectedMethod]);
+
+  // تطبیق دقیق متن ورودی با یکی از شهرهای برگشتی (برای گرفتن cityId)
+  const tipaxCityMatch = tipaxCities.find(c => `${c.title}${c.state ? ` (${c.state})` : ''}` === tipaxCityQuery.trim());
+
+  const registerInTipax = async () => {
+    if (!selectedOrder?.numericId || !tipaxCityMatch) { setTipaxMsg('شهر مقصد را دقیق از لیست انتخاب کنید.'); return; }
+    setTipaxBusy(true);
+    setTipaxMsg(null);
+    try {
+      const res = await api.tipaxRegisterOrder(selectedOrder.numericId, Number(tipaxCityMatch.id));
+      const patch = {
+        tipaxTraceCode: res.tipax_trace_code || undefined,
+        tipaxOrderId: res.tipax_order_id || undefined,
+        tipaxSyncError: res.ok ? undefined : res.error,
+      };
+      setSelectedOrder(prev => (prev ? { ...prev, ...patch } : prev));
+      setOrders(prev => prev.map(o => (o.id === selectedOrder.id ? { ...o, ...patch } : o)));
+      setTipaxMsg(res.ok
+        ? `✅ سفارش در تیپاکس ثبت شد${res.tipax_trace_code ? ` — کد رهگیری: ${res.tipax_trace_code}` : ''}`
+        : (res.error ?? 'ثبت در تیپاکس ناموفق بود'));
+    } catch (err) {
+      setTipaxMsg(`❌ ${err instanceof Error ? err.message : 'ثبت در تیپاکس ناموفق بود'}`);
+    } finally {
+      setTipaxBusy(false);
+    }
+  };
+
   useEffect(() => {
     api.getOrders('?limit=100')
       .then(data => setOrders(data.map(mapApiOrder)))
@@ -56,6 +100,8 @@ export default function OrdersPage() {
     orders.forEach(o => { c[o.status] = (c[o.status] || 0) + 1; });
     return c;
   }, [orders]);
+
+  const openOrder = (order: DemoOrder) => { setTipaxCityQuery(''); setTipaxMsg(null); setSelectedOrder(order); };
 
   const changeOrderStatus = (orderId: string, newStatus: string) => {
     // به‌روزرسانی خوش‌بینانهٔ UI + ثبت روی سرور در صورت داشتن id عددی واقعی
@@ -170,6 +216,32 @@ export default function OrdersPage() {
               <h3 className="font-black text-gray-800 border-b border-gray-100 pb-3">پرداخت و ارسال</h3>
               <div className="flex items-center gap-3"><div className="w-8 h-8 bg-gray-50 rounded-lg flex items-center justify-center"><CreditCard size={16} className="text-gray-500" /></div><div><p className="text-[10px] text-gray-400 font-bold">پرداخت</p><p className="text-sm font-bold text-gray-700">{o.paymentMethod}</p></div></div>
               <div className="flex items-center gap-3"><div className="w-8 h-8 bg-gray-50 rounded-lg flex items-center justify-center"><Truck size={16} className="text-gray-500" /></div><div><p className="text-[10px] text-gray-400 font-bold">ارسال</p><p className="text-sm font-bold text-gray-700">{o.shippingMethod}</p></div></div>
+              {o.shippingMethodRaw === 'tipax' && (
+                <div className="rounded-xl border border-teal-100 bg-teal-50/50 p-3 space-y-2">
+                  <p className="text-[10px] font-black text-teal-800 flex items-center gap-1.5"><Truck size={12} /> تیپاکس (ای‌تیپاکس)</p>
+                  {o.tipaxTraceCode ? (
+                    <div className="text-xs font-bold text-emerald-700 leading-6">
+                      <p>کد رهگیری: <span dir="ltr">{o.tipaxTraceCode}</span></p>
+                      {o.tipaxOrderId && <p>شناسهٔ سفارش تیپاکس: <span dir="ltr">{o.tipaxOrderId}</span></p>}
+                    </div>
+                  ) : (
+                    <>
+                      <label htmlFor="tipax-city" className="block text-[10px] font-bold text-gray-500">شهر مقصد (از لیست انتخاب کنید)</label>
+                      <input id="tipax-city" list="tipax-cities" value={tipaxCityQuery} onChange={e => setTipaxCityQuery(e.target.value)}
+                        placeholder="جستجوی شهر..." className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs bg-white focus:outline-none focus:border-teal-400" />
+                      <datalist id="tipax-cities">
+                        {tipaxCities.map(c => <option key={c.id} value={`${c.title}${c.state ? ` (${c.state})` : ''}`} />)}
+                      </datalist>
+                      <button onClick={registerInTipax} disabled={tipaxBusy || !tipaxCityMatch}
+                        className="w-full flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-xs font-bold px-3 py-2.5 rounded-lg transition-colors">
+                        {tipaxBusy ? <Package size={13} className="animate-pulse" /> : <Truck size={13} />} ثبت سفارش در تیپاکس
+                      </button>
+                    </>
+                  )}
+                  {o.tipaxSyncError && !o.tipaxTraceCode && <p className="text-[10px] text-red-500 leading-5">آخرین خطا: {o.tipaxSyncError}</p>}
+                  {tipaxMsg && <p className={`text-[10px] font-bold leading-5 ${tipaxMsg.startsWith('✅') ? 'text-emerald-700' : 'text-red-500'}`}>{tipaxMsg}</p>}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -233,7 +305,7 @@ export default function OrdersPage() {
                     <td className="px-3 py-4"><p className="text-sm font-black text-teal-700">{formatPrice(order.amount)}</p></td>
                     <td className="px-5 py-4">
                       <div className="flex justify-center">
-                        <button onClick={() => setSelectedOrder(order)} className="flex items-center gap-1.5 bg-white border border-gray-200 hover:border-teal-300 hover:text-teal-600 hover:bg-teal-50 px-3 py-2 rounded-xl text-xs font-bold text-gray-600 transition-all shadow-sm"><Eye size={14} /> مشاهده</button>
+                        <button onClick={() => openOrder(order)} className="flex items-center gap-1.5 bg-white border border-gray-200 hover:border-teal-300 hover:text-teal-600 hover:bg-teal-50 px-3 py-2 rounded-xl text-xs font-bold text-gray-600 transition-all shadow-sm"><Eye size={14} /> مشاهده</button>
                       </div>
                     </td>
                   </tr>

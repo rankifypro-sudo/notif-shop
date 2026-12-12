@@ -123,6 +123,9 @@ export default function Header() {
   ];
 
   return (
+    // کشوی سبد در بیرون از <header> رندر می‌شود — داخل هدر (backdrop-filter)
+    // موقعیت fixed به هدر محدود می‌شود و منو روی محتوا می‌افتد
+    <>
     <header className="bg-white/95 backdrop-blur-md shadow-sm sticky top-0 z-50">
       {/* ─── Mega Menu (دسکتاپ) ─── */}
       {megaOpen && (
@@ -399,8 +402,9 @@ export default function Header() {
           </nav>
         </div>
       )}
-      {/* کشوی سبد خرید — با کلیک روی آیکون سبد باز می‌شود */}
-      <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
     </header>
+      {/* کشوی سبد خرید — بیرون از هدر، با کلیک روی آیکون سبد باز می‌شود */}
+      <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
+    </>
   );
 }
